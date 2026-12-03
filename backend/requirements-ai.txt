@@ -1,0 +1,9 @@
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+scikit-learn==1.5.2
+scipy==1.14.1
+joblib==1.4.2
+easyocr==1.7.2
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.20.1
+pytest==8.3.4
