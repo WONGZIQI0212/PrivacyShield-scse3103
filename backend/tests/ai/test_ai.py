@@ -36,3 +36,11 @@ def test_feature_parity_and_missing_flags():
     live = make_observation("012-345 6789", "Telefon penerima", .9, 1.2)
     assert ml_row(generated) == ml_row(live)
     assert generated.ocr_confidence_missing and not live.ocr_confidence_missing
+
+
+def test_roi_coverage_and_low_quality():
+    frame = np.zeros((100, 200, 3), dtype=np.uint8)
+    meta = FrameMeta(0, 200, 100, 0, True, 0)
+    roi = BoundingBox(5, 5, 150, 50)
+    result = scan_frame(frame, meta, FakeEngine("Tel: 012-345 6789"), "rules", roi)
+    assert result.metadata.coverage == "region_only"
