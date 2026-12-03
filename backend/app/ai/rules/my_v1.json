@@ -1,0 +1,18 @@
+{
+  "version": "my_v1", "licence": "Original fictitious examples; Malaysian numbering conventions are public facts.",
+  "rules": [
+    {"id":"phone_mobile","evidence_code":"PHONE_FORMAT_MY","category":"PHONE","regex":"(?<!\\d)(?:\\+?60[- ]?1|01)[0-9][- 0-9]{7,10}(?!\\d)","language":"both","polarity":"positive","priority":70,"weight":0.8,"provenance":"Malaysian mobile prefix convention","examples":["012-345 6789"]},
+    {"id":"phone_landline","evidence_code":"PHONE_FORMAT_MY","category":"PHONE","regex":"(?<!\\d)(?:\\+?60[- ]?[3-9]|0[3-9])[- ]?[0-9][- 0-9]{6,9}(?!\\d)","language":"both","polarity":"positive","priority":65,"weight":0.7,"provenance":"Malaysian geographic prefix convention","examples":["03-1234 5678"]},
+    {"id":"address_component","evidence_code":"ADDRESS_COMPONENT_MY","category":"ADDRESS","regex":"\\b(?:no\\.?\\s*\\d+[a-z]?|unit\\s*[a-z0-9-]+|jalan|lorong|taman|kampung|\\d{5})\\b","language":"both","polarity":"positive","priority":45,"weight":0.5,"provenance":"Original generic Malaysian address vocabulary","examples":["No. 18, Jalan Contoh"]},
+    {"id":"phone_en","evidence_code":"CUE_PHONE_EN","category":"PHONE","regex":"\\b(?:phone|tel|telephone|contact|mobile)\\b","language":"en","polarity":"positive","priority":85,"weight":0.9,"provenance":"Original generic English labels","examples":["Phone:"]},
+    {"id":"phone_ms","evidence_code":"CUE_TELEFON_MS","category":"PHONE","regex":"\\b(?:telefon|no\\.?\\s*tel|hubungi)\\b","language":"ms","polarity":"positive","priority":85,"weight":0.9,"provenance":"Original generic Malay labels","examples":["Telefon:"]},
+    {"id":"address_en","evidence_code":"CUE_ADDRESS_EN","category":"ADDRESS","regex":"\\b(?:address|recipient|delivery address|residence)\\b","language":"en","polarity":"positive","priority":85,"weight":0.9,"provenance":"Original generic English labels","examples":["Delivery address:"]},
+    {"id":"address_ms","evidence_code":"CUE_ALAMAT_MS","category":"ADDRESS","regex":"\\b(?:alamat|penerima|kediaman)\\b","language":"ms","polarity":"positive","priority":85,"weight":0.9,"provenance":"Original generic Malay labels","examples":["Alamat:"]},
+    {"id":"price","evidence_code":"NEGATIVE_PRICE","category":null,"regex":"\\b(?:rm|myr|harga|price)\\s*\\d","language":"both","polarity":"negative","priority":90,"weight":0.9,"provenance":"Original generic negative cue","examples":["RM 12.00"]},
+    {"id":"date","evidence_code":"NEGATIVE_DATE","category":null,"regex":"\\b\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}\\b","language":"both","polarity":"negative","priority":90,"weight":0.9,"provenance":"Original generic date pattern","examples":["12/05/2026"]},
+    {"id":"order","evidence_code":"NEGATIVE_ORDER_ID","category":null,"regex":"\\b(?:order\\s*(?:id|no)|pesanan)\\b","language":"both","polarity":"negative","priority":95,"weight":1.0,"provenance":"Original generic negative cue","examples":["Order ID"]},
+    {"id":"invoice","evidence_code":"NEGATIVE_INVOICE","category":null,"regex":"\\b(?:invoice|invois)\\b","language":"both","polarity":"negative","priority":95,"weight":1.0,"provenance":"Original generic negative cue","examples":["Invoice"]},
+    {"id":"reference","evidence_code":"NEGATIVE_REFERENCE","category":null,"regex":"\\b(?:reference|ref\\.?|rujukan)\\b","language":"both","polarity":"negative","priority":95,"weight":1.0,"provenance":"Original generic negative cue","examples":["Reference"]},
+    {"id":"public","evidence_code":"PUBLIC_LOCATION","category":null,"regex":"\\b(?:public|campus|stadium|museum|station|university|universiti|hospital|sekolah)\\b","language":"both","polarity":"negative","priority":80,"weight":0.7,"provenance":"Original generic public-location cue","examples":["University campus"]}
+  ]
+}

@@ -1,0 +1,13 @@
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyc
+*.joblib
+*.mp4
+*.webm
+*.sqlite*
+backend/private/
+evaluation/private/
+evaluation/artifacts/*.json
+!evaluation/artifacts/manifest.json
+models/
