@@ -90,7 +90,12 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                                         box, min(t.confidence for t in value_tokens), c.distance_normalized, c.label_relation, True))
                 continue
         merged.append(c)
-    return merged
+    unique: list[Candidate] = []
+    for candidate in merged:
+        if not any(candidate.box.iou(old.box) > .8 and normalize(candidate.candidate_text) == normalize(old.candidate_text)
+                   for old in unique):
+            unique.append(candidate)
+    return unique
 
 
 def _candidate(values: list[OCRToken], lines: list[list[OCRToken]], li: int, label: OCRToken | None, distance: float | None) -> Candidate:

@@ -22,6 +22,9 @@ its checksum manifest. It is not a recorded-video evaluation result.
 P2 evidence labels are the `EvidenceCode` enum in `CONTRACTS.md`; details here
 are short rule IDs and contain no recognized values. A sanitized staged sample
 uses `PHONE_FORMAT_MY`, `CUE_PHONE_EN`, `SPATIAL_LABEL_VALUE`.
+Both OCR libraries can return whole-line tokens. When a label and value share
+one OCR token, the value's precise sub-box is unavailable, so the proposal
+conservatively covers the whole line-token box for human review.
 
 ## Commands
 

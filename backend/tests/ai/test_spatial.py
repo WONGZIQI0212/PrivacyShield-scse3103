@@ -15,3 +15,10 @@ def test_line_token_fallback():
     frame = FrameMeta(0, 300, 200, 0, True, 0)
     token = OCRToken("a", "Tel: 012-345 6789", .9, BoundingBox(20, 40, 180, 18), frame, "rapidocr")
     assert group_tokens([token])[0].candidate_text == "012-345 6789"
+
+
+def test_next_line_label_does_not_duplicate_value():
+    frame = FrameMeta(0, 300, 200, 0, True, 0)
+    tokens = [OCRToken("a", "Telefon:", .9, BoundingBox(20, 20, 80, 18), frame, "easyocr"),
+              OCRToken("b", "012-345 6789", .9, BoundingBox(20, 45, 120, 18), frame, "easyocr")]
+    assert len(group_tokens(tokens)) == 1
