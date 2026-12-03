@@ -14,6 +14,10 @@ weights are currently cached. `models/ml/manifest.json` and
 The OCR cache requires `models/manifest.json` with `easyocr` and `rapidocr`
 entries containing package/model version and SHA-256 `files`; RapidOCR entries
 also name the `det`, `cls`, and `rec` files. Keep these weights out of Git.
+Run `scripts/cache-ai-models.ps1` once while online after installing dependencies;
+the helper records checksums. Inference itself disables EasyOCR downloads.
+The GitHub Actions P1 job builds a synthetic-trained model and uploads it with
+its checksum manifest. It is not a recorded-video evaluation result.
 
 P2 evidence labels are the `EvidenceCode` enum in `CONTRACTS.md`; details here
 are short rule IDs and contain no recognized values. A sanitized staged sample
