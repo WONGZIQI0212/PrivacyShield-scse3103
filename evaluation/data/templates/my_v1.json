@@ -1,0 +1,25 @@
+{
+  "version":"my_templates_v1",
+  "families":[
+    {"id":"phone_en_parcel","label":"PHONE","language":"en","context":"Phone contact for recipient","candidate":"01{digit}-{triplet} {quad}"},
+    {"id":"phone_ms_parcel","label":"PHONE","language":"ms","context":"Telefon penerima","candidate":"01{digit}-{triplet} {quad}"},
+    {"id":"phone_int_en","label":"PHONE","language":"en","context":"Mobile contact","candidate":"+60 1{digit} {triplet} {quad}"},
+    {"id":"phone_int_ms","label":"PHONE","language":"ms","context":"No. tel penerima","candidate":"+60 1{digit} {triplet} {quad}"},
+    {"id":"landline_en","label":"PHONE","language":"en","context":"Telephone contact","candidate":"03-{quad} {quad}"},
+    {"id":"landline_ms","label":"PHONE","language":"ms","context":"Telefon pejabat","candidate":"03-{quad} {quad}"},
+    {"id":"address_en_parcel","label":"ADDRESS","language":"en","context":"Delivery address for recipient","candidate":"No. {house}, Jalan Contoh {digit}, Taman Demo, {postcode}"},
+    {"id":"address_ms_parcel","label":"ADDRESS","language":"ms","context":"Alamat penerima","candidate":"No. {house}, Lorong Contoh {digit}, Kampung Demo, {postcode}"},
+    {"id":"address_en_unit","label":"ADDRESS","language":"en","context":"Residence address","candidate":"Unit {house}-A, Jalan Sampel, Taman Ilustrasi, {postcode}"},
+    {"id":"address_ms_unit","label":"ADDRESS","language":"ms","context":"Alamat kediaman","candidate":"Unit {house}-B, Lorong Sampel, Kampung Ilustrasi, {postcode}"},
+    {"id":"order_en","label":"NON_SENSITIVE","language":"en","context":"Order ID","candidate":"01{digit}-{triplet} {quad}"},
+    {"id":"order_ms","label":"NON_SENSITIVE","language":"ms","context":"Nombor pesanan","candidate":"01{digit}-{triplet} {quad}"},
+    {"id":"invoice_en","label":"NON_SENSITIVE","language":"en","context":"Invoice reference","candidate":"03-{quad} {quad}"},
+    {"id":"invoice_ms","label":"NON_SENSITIVE","language":"ms","context":"Invois rujukan","candidate":"03-{quad} {quad}"},
+    {"id":"price_en","label":"NON_SENSITIVE","language":"en","context":"Price","candidate":"RM {house}.{digit}0"},
+    {"id":"price_ms","label":"NON_SENSITIVE","language":"ms","context":"Harga","candidate":"RM {house}.{digit}0"},
+    {"id":"public_en","label":"NON_SENSITIVE","language":"en","context":"Public university campus","candidate":"Jalan Contoh {digit}, University Museum"},
+    {"id":"public_ms","label":"NON_SENSITIVE","language":"ms","context":"Universiti kampus awam","candidate":"Jalan Sampel {digit}, Muzium Universiti"},
+    {"id":"date_en","label":"NON_SENSITIVE","language":"en","context":"Event date","candidate":"{digit}2/05/2026"},
+    {"id":"date_ms","label":"NON_SENSITIVE","language":"ms","context":"Tarikh acara","candidate":"{digit}2/05/2026"}
+  ]
+}
