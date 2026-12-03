@@ -17,11 +17,14 @@ class RapidOCREngine:
             import onnxruntime as ort
             if "CPUExecutionProvider" not in ort.get_available_providers():
                 raise OCRModelError("CPU_PROVIDER_MISSING")
+            for key in ("det", "cls", "rec"):
+                session = ort.InferenceSession(str(model_dir / record[key]), providers=["CPUExecutionProvider"])
+                if session.get_providers() != ["CPUExecutionProvider"]:
+                    raise OCRModelError("CPU_PROVIDER_MISSING")
             from rapidocr_onnxruntime import RapidOCR
             self.reader = RapidOCR(det_model_path=str(model_dir / record["det"]),
                                    cls_model_path=str(model_dir / record["cls"]),
-                                   rec_model_path=str(model_dir / record["rec"]),
-                                   providers=["CPUExecutionProvider"])
+                                   rec_model_path=str(model_dir / record["rec"]))
             self.model_version = record["version"]
             self.reader(np.zeros((32, 128, 3), dtype=np.uint8))
         except OCRModelError:

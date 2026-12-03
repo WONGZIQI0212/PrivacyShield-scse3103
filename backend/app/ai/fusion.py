@@ -7,7 +7,7 @@ from time import perf_counter
 import numpy as np
 
 from .ml.features import make_observation
-from .ml.infer import ModelUnavailable, predict
+from .ml.infer import ModelUnavailable, load_model, predict
 from .preprocess import choose_variants, prepare_frame, validate_frame
 from .rules import load_rules, normalize, rule_decision
 from .spatial import Candidate, group_tokens
@@ -93,6 +93,12 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
     actual, fallback, version = method, False, None
     try:
         validate_frame(frame_bgr, meta, roi)
+        if method in {"hybrid", "ml_only"}:
+            try:
+                _, version = load_model(Path(os.environ.get("PRIVACYSHIELD_MODEL_DIR", "models/ml")))
+            except ModelUnavailable:
+                actual, fallback = "rules", True
+                warnings.append("MODEL_UNAVAILABLE")
         tokens: list[OCRToken] = []
         modes = ["original"] if roi else choose_variants(frame_bgr)
         for mode in modes[:2]:
@@ -121,7 +127,8 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
             if method not in {"hybrid", "ml_only"}:
                 raise
             actual, fallback = "rules", True
-            warnings.append("MODEL_UNAVAILABLE")
+            if "MODEL_UNAVAILABLE" not in warnings:
+                warnings.append("MODEL_UNAVAILABLE")
             detections, hints, _ = _classify_candidates(candidates, meta, actual, Path("."))
         status = "low_quality" if candidates and all(c.confidence < .45 for c in candidates) else "completed"
     except ValueError:

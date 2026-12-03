@@ -27,7 +27,7 @@ def load_model(model_dir: Path):
         return pipeline, manifest["version"]
     except ModelUnavailable:
         raise
-    except (OSError, ValueError, KeyError, ImportError) as exc:
+    except Exception as exc:
         raise ModelUnavailable("MODEL_UNAVAILABLE") from exc
 
 
