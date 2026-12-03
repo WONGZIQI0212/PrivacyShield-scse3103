@@ -47,3 +47,17 @@ integration, and R23/R24 final held-out results remain incomplete. Generated
 synthetic samples and fake-engine unit cases are development evidence only.
 The `evaluation/artifacts/manifest.json` entry remains pending until actual
 measurements are available. P3 and P2 must not display placeholder metrics.
+
+## Local interpreter check, 2026-12-03
+
+VS Code uses `C:\Users\Zi Shan\AppData\Local\Programs\Python\Python313\python.exe`
+(Python 3.13.2). The local interpreter has NumPy, scikit-learn, SciPy, Joblib
+and pytest, but no OpenCV or either OCR package. `python -m pytest
+backend/tests/ai -q` reported 13 passed and 3 failed because `cv2` was absent;
+an OpenCV download did not complete. With a project-local virtual environment
+using system packages, `python -m evaluation.run_all` succeeded: 4,000 generated
+rows, 2,400/800/800 synthetic train/validation/test. It selected C=0.1 and
+balanced weights with synthetic validation macro-F1=1.0. This is a template-
+domain score, not recorded-video accuracy or final-test evidence. The pinned
+`requirements-ai.txt` still targets the agreed Python 3.11 setup; compatibility
+of its OCR pins with Python 3.13 is not established.

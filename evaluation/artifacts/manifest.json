@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "dataset_version": "synthetic_my_v1",
+  "split_manifest_hash": "104da55d86069c1703e96cbd8675bac17cd65dfac6ca6b03415ba1eca44352ae",
+  "experiments": [
+    {
+      "experiment_id": "baseline_format_rules",
+      "status": "pending",
+      "artifact_id": null,
+      "created_at": null,
+      "dataset_version": "synthetic_my_v1"
+    },
+    {
+      "experiment_id": "ml_hybrid",
+      "status": "pending",
+      "artifact_id": null,
+      "created_at": null,
+      "dataset_version": "synthetic_my_v1"
+    },
+    {
+      "experiment_id": "ocr_easy_rapid",
+      "status": "pending",
+      "artifact_id": null,
+      "created_at": null,
+      "dataset_version": "synthetic_my_v1"
+    },
+    {
+      "experiment_id": "preprocess_ablation",
+      "status": "pending",
+      "artifact_id": null,
+      "created_at": null,
+      "dataset_version": "synthetic_my_v1"
+    },
+    {
+      "experiment_id": "spatial_ablation",
+      "status": "pending",
+      "artifact_id": null,
+      "created_at": null,
+      "dataset_version": "synthetic_my_v1"
+    },
+    {
+      "experiment_id": "tracking_ablation",
+      "status": "pending",
+      "artifact_id": null,
+      "created_at": null,
+      "dataset_version": "synthetic_my_v1"
+    },
+    {
+      "experiment_id": "sampling_ablation",
+      "status": "pending",
+      "artifact_id": null,
+      "created_at": null,
+      "dataset_version": "synthetic_my_v1"
+    },
+    {
+      "experiment_id": "verification_cases",
+      "status": "pending",
+      "artifact_id": null,
+      "created_at": null,
+      "dataset_version": "synthetic_my_v1"
+    },
+    {
+      "experiment_id": "robustness_slices",
+      "status": "pending",
+      "artifact_id": null,
+      "created_at": null,
+      "dataset_version": "synthetic_my_v1"
+    }
+  ],
+  "limitations": [
+    "Recorded validation and final-test sessions are not supplied.",
+    "OCR model cache and P3 tracking/render counters are required for full evaluation."
+  ]
+}
