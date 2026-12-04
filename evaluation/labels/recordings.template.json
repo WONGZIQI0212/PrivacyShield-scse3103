@@ -1,0 +1,12 @@
+[
+  {
+    "clip_id": "demo_session_4_clip_001",
+    "session_id": "demo_session_4",
+    "language": "both",
+    "conditions": ["parcel", "moving"],
+    "source_permission": "consented_staged_fictitious",
+    "duration_ms": 15000,
+    "width": 1280,
+    "height": 720
+  }
+]

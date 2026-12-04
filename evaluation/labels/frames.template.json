@@ -1,0 +1,15 @@
+[
+  {
+    "clip_id": "demo_session_4_clip_001",
+    "time_ms": 1000,
+    "split": "recorded_validation",
+    "annotation_version": "v1_adjudicated",
+    "instances": [
+      {
+        "category": "PHONE",
+        "track_id": "staged_track_001",
+        "box": {"x": 100, "y": 100, "width": 180, "height": 34}
+      }
+    ]
+  }
+]
