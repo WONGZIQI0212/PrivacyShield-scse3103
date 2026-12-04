@@ -15,11 +15,11 @@ The app protects **Malaysian phone numbers and personal addresses** in uploaded 
 
 | Module | Logical responsibility | Module owner | Cross-module boundary |
 | --- | --- | --- | --- |
-| M1 — Live Privacy Camera | Desktop/mobile camera, alerts, PWA, recording, risk timestamps | Member P2, Wong Zi Qi | P3 owns WebSocket endpoint; P1 owns inference. |
+| M1 — Live Privacy Camera | Desktop/mobile camera, alerts, PWA, recording, risk timestamps | Member P2, Tang Yu Shan | P3 owns WebSocket endpoint; P1 owns inference. |
 | M2 — Hybrid Neuro-Symbolic Privacy Intelligence Engine | Dual CPU OCR, preprocessing, Malaysian rules, spatial context, ML, fusion | Member P1, Bong Zi Shan | P3 invokes one Python adapter; P2 displays evidence. |
-| M3 — Intelligent Video Analyzer | Upload/decode, fixed/adaptive sampling, temporal tracking, mask proposals | Member P3, Tang Yu Shan | P1 receives oriented frames; P2 edits proposals. |
-| M4 — Privacy Redaction Studio | Timeline, mask/keyframe edits, human review | Member P2, Wong Zi Qi | P3 persists validated edits and renders masks. |
-| M5 — Verification & Secure Export | Render, verification loop, report, download, retention | Member P3, Tang Yu Shan | P2 presents status/report; P1 supplies engine and versions. |
+| M3 — Intelligent Video Analyzer | Upload/decode, fixed/adaptive sampling, temporal tracking, mask proposals | Member P3, Wong Zi Qi | P1 receives oriented frames; P2 edits proposals. |
+| M4 — Privacy Redaction Studio | Timeline, mask/keyframe edits, human review | Member P2, Tang Yu Shan | P3 persists validated edits and renders masks. |
+| M5 — Verification & Secure Export | Render, verification loop, report, download, retention | Member P3, Wong Zi Qi | P2 presents status/report; P1 supplies engine and versions. |
 | M6 — Computational Intelligence & AI Validation Laboratory | Data, baselines, benchmarks, model/system evaluation artifacts | Member P1, Bong Zi Shan | P3 serves immutable artifacts; P2 presents real results. |
 
 ```mermaid

@@ -4,7 +4,7 @@
 
 Read `README.md`, `REQUIREMENTS.md`, `CONTRACTS.md`, `INTEGRATION_EVALUATION_TESTING.md`, then your assigned member file. `CONTRACTS.md` is authoritative for units, types, API and states; `REQUIREMENTS.md` is authoritative for scope. The single PrivacyShield Final Release requires every **Mandatory Requirement R01–R27 and N01–N08**. R90 ESP32 vibration and R91 automatic live camera masking are the only optional extensions. P1, P2 and P3 identify **team members only**.
 
-**Member P1:** Bong Zi Shan, Scrum Master, owns M2/M6 AI and evaluation. **Member P2:** Wong Zi Qi, Product Owner, owns M1/M4 camera and studio plus the M6 dashboard UI. **Member P3:** Tang Yu Shan, Developer Lead, owns M3/M5 video/backend plus M1 WebSocket and M6 artifact API. Module ownership is implementation ownership, not permission to omit cross-module integration. P2 does not implement a second classifier; P1 does not create competing routes or video rendering; P3 invokes P1's sole AI adapter.
+**Member P1:** Bong Zi Shan, Scrum Master, owns M2/M6 AI and evaluation. **Member P2:** Tang Yu Shan, Developer Lead, owns M1/M4 camera and studio plus the M6 dashboard UI. **Member P3:** Wong Zi Qi, Product Owner, owns M3/M5 video/backend plus M1 WebSocket and M6 artifact API. Module ownership is implementation ownership, not permission to omit cross-module integration. P2 does not implement a second classifier; P1 does not create competing routes or video rendering; P3 invokes P1's sole AI adapter.
 
 ## Product boundary
 
