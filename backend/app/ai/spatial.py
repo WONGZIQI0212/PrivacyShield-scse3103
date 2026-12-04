@@ -49,7 +49,7 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                 values = line[ti + 1:]
                 gap = values[0].box.x - (token.box.x + token.box.width)
                 if gap <= 4 * h:
-                    candidates.append(_candidate(values, lines, li, token, gap / h))
+                    candidates.append(_candidate(values, lines, li, token, max(0, gap) / h))
                 continue
             if any(word.startswith(label) for label in labels):
                 if ":" in token.text:

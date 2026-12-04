@@ -18,6 +18,10 @@ def load_model(model_dir: Path):
     model_path = model_dir / "classifier.joblib"
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        import sklearn
+        from .features import FEATURE_VERSION
+        if manifest.get("sklearn_version") != sklearn.__version__ or manifest.get("feature_version") != FEATURE_VERSION:
+            raise ModelUnavailable("MODEL_VERSION_MISMATCH")
         if not manifest.get("trusted_team_artifact") or hashlib.sha256(model_path.read_bytes()).hexdigest() != manifest["sha256"]:
             raise ModelUnavailable("MODEL_UNAVAILABLE")
         import joblib

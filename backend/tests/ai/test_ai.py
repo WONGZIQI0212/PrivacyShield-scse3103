@@ -19,7 +19,8 @@ class FakeEngine:
                                                        BoundingBox(10, 10, min(120, meta.width - 10), 20), meta, self.engine_id)]
 
 
-def test_empty_failure_and_rules_fallback():
+def test_empty_failure_and_rules_fallback(monkeypatch, tmp_path):
+    monkeypatch.setenv("PRIVACYSHIELD_MODEL_DIR", str(tmp_path / "missing_model"))
     frame = np.zeros((100, 200, 3), dtype=np.uint8)
     meta = FrameMeta(0, 200, 100, 0, True, 0)
     assert scan_frame(frame, meta, FakeEngine(), "rules").metadata.status == "completed"

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 from .features import BOOL_COLUMNS, FEATURE_VERSION, make_observation, ml_row
@@ -39,6 +40,7 @@ def select_cues(rows):
 
 def train(data_path: Path, output_dir: Path) -> dict:
     import joblib
+    import sklearn
     from sklearn.metrics import f1_score, recall_score
     from sklearn.model_selection import GroupKFold
 
@@ -75,7 +77,9 @@ def train(data_path: Path, output_dir: Path) -> dict:
     output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / "classifier.joblib"
     joblib.dump(model, path)
-    manifest = {"version": "lr_my_v1", "feature_version": FEATURE_VERSION, "trusted_team_artifact": True,
+    manifest = {"version": "lr_my_v1", "feature_version": FEATURE_VERSION,
+                "python_version": ".".join(map(str, sys.version_info[:3])),
+                "sklearn_version": sklearn.__version__, "trusted_team_artifact": True,
                 "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "selected": best, "candidate_results": results}
     (output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return manifest

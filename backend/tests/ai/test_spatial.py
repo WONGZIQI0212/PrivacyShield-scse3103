@@ -22,3 +22,10 @@ def test_next_line_label_does_not_duplicate_value():
     tokens = [OCRToken("a", "Telefon:", .9, BoundingBox(20, 20, 80, 18), frame, "easyocr"),
               OCRToken("b", "012-345 6789", .9, BoundingBox(20, 45, 120, 18), frame, "easyocr")]
     assert len(group_tokens(tokens)) == 1
+
+
+def test_overlapping_label_and_value_have_nonnegative_distance():
+    frame = FrameMeta(0, 300, 200, 0, True, 0)
+    tokens = [OCRToken("a", "Tel:", .9, BoundingBox(20, 40, 60, 18), frame, "easyocr"),
+              OCRToken("b", "012-345 6789", .9, BoundingBox(75, 40, 120, 18), frame, "easyocr")]
+    assert group_tokens(tokens)[0].distance_normalized == 0
