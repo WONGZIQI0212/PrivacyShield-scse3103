@@ -26,7 +26,7 @@ def cache(model_dir: Path) -> dict:
 
     model_dir.mkdir(parents=True, exist_ok=True)
     easyocr.Reader(["en"], gpu=False, model_storage_directory=str(model_dir),
-                   download_enabled=True, verbose=True)
+                   download_enabled=True, verbose=False)
     easy_files = sorted(model_dir.glob("*.pth"))
     if not easy_files:
         raise RuntimeError("EasyOCR cache is empty")
