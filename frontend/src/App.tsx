@@ -4,18 +4,19 @@ import {api,errText,expired,MOCK} from './api';
 import Studio from './Studio';
 import Live from './Live';
 import type {Report} from './types';
+import {usePwa} from './pwa';
 import {RequestError} from './http';
 export default function App(){
  const location=useLocation(),navigate=useNavigate(),match=location.pathname.match(/^\/jobs\/([^/]+)\/(review|verification|report)$/);
  const current=match?.[1]??null,p=location.pathname==='/camera'?'live':location.pathname==='/lab'?'lab':match?.[2]==='report'?'report':match?'studio':'upload';
  const [lastId,setLastId]=useState<string|null>(current),[dirty,setDirty]=useState(false),[health,setHealth]=useState('Checking engine…');
- const dirtyRef=useRef(false),onDirty=useCallback((value:boolean)=>{dirtyRef.current=value;setDirty(value);},[]);const blocker=useBlocker(useCallback(()=>dirtyRef.current,[]));
+ const pwa=usePwa(dirty);const dirtyRef=useRef(false),onDirty=useCallback((value:boolean)=>{dirtyRef.current=value;setDirty(value);},[]);const blocker=useBlocker(useCallback(()=>dirtyRef.current,[]));
  useEffect(()=>{if(current)setLastId(current);},[current]);
  useEffect(()=>{const abort=new AbortController();api.health(abort.signal).then(h=>setHealth(MOCK?'Development fixtures · no inference':h.easyocr_ready&&h.rapidocr_ready&&h.ml_ready&&h.ffmpeg_ready?'Engine ready':'Engine degraded — check capabilities')).catch(e=>{if(!abort.signal.aborted)setHealth(errText(e));});return()=>abort.abort();},[]);
  useEffect(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);},[dirty]);
  const tabs=[['upload','Upload','/'],['studio','Review Studio',lastId?`/jobs/${lastId}/review`:''],['live','Live Camera','/camera'],['report','Report',lastId?`/jobs/${lastId}/report`:'']] as const;
  return <><a className="skip" href="#workspace">Skip to workspace</a><nav aria-label="Main"><b>PrivacyShield</b>{tabs.map(([key,label,url])=><button key={key} disabled={!url} title={url?'':'Upload a video first'} aria-current={p===key?'page':undefined} onClick={()=>navigate(url)}>{label}</button>)}<button aria-current={p==='lab'?'page':undefined} onClick={()=>navigate('/lab')}>Evaluation Lab</button></nav>
- <div className="health" role="status">{health}</div>
+ <div className="health" role="status">{health}</div>{pwa.offline&&<p className="notice warning" role="status">Offline shell only. Video analysis requires a connection to the laptop backend.</p>}{(pwa.installAvailable||pwa.updateAvailable||pwa.message)&&<div className="notice">{pwa.installAvailable&&<button onClick={()=>void pwa.install()}>Install app</button>}{pwa.updateAvailable&&<button disabled={dirty} onClick={pwa.update}>Update app when idle</button>}<p role="status">{pwa.message}</p></div>}
  {MOCK&&<p className="mock-banner" role="status"><strong>Development mock only.</strong> Sample detections and counts are artificial. The selected file stays in browser memory; no OCR or protected export is produced.</p>}
  {blocker.state==='blocked'&&<section className="dialog" role="alertdialog" aria-label="Unsaved work"><h2>Leave this page?</h2><p>Your unsaved review, active transfer or recording may be lost.</p><button autoFocus onClick={()=>blocker.reset()}>Keep working</button><button onClick={()=>blocker.proceed()}>Discard and leave</button></section>}
  <div id="workspace">

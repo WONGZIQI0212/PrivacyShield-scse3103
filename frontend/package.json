@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --import tsx --test tests/*.test.mjs",
     "test:browser": "playwright test",
-    "format": "prettier --write src tests vite.config.ts playwright.config.ts"
+    "format": "prettier --write src tests vite.config.ts playwright.config.ts",
+    "preview": "vite preview"
   },
   "dependencies": {
     "react": "18.3.1",
