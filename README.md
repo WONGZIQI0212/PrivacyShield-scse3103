@@ -91,3 +91,13 @@ The release excludes face recognition/redaction, audio analysis/redaction, PII c
 Source documents inspected: `SCSE3103_Group404SleeNotFound_PrivacyShield_Proposal.pdf` (pp. 3–8, charter p. 10) and `SCSE3103_Cognitive_Computing_Project_Instruction_ver1.0.docx` (especially §§4–10). The proposal commits to local processing, two privacy categories, OCR/contextual rules/tracking, reviewed masking/export, live alerts, format-only baseline and **targets** of ≥80% precision and ≥85% recall. The human team handles lecturer discussion of architecture changes; coding agents implement the complete approved specification.
 
 Course calendar: **21 December 2026** design submission; **21 January 2027** final prototype and demonstration. These dates inform sequencing but do not lower the completion standard. Coding agents must provide runnable setup, actual technical test/evaluation results and licence/model documentation. The human team manages academic submissions and administrative records. If a required capability is blocked or fails, report it as incomplete.
+
+## Current P2 frontend
+
+The shared React/Vite client in `frontend/` implements upload/review,
+verification/export presentation, sampled camera, recording, PWA and the
+evaluation dashboard while retaining the supplied UI. See
+[frontend/README.md](frontend/README.md) for run/test commands and
+[docs/P2_HANDOFF.md](docs/P2_HANDOFF.md) for evidence and outstanding P3/provider,
+measured-artifact and physical-device acceptance. Frontend fixture tests do not
+complete the single final release gate.
