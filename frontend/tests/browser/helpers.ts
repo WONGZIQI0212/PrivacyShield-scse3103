@@ -2,6 +2,11 @@ import {type Page} from '@playwright/test';
 import {sampleJob,sampleId} from '../../src/fixtureJob';
 import type {Job,Review} from '../../src/contracts';
 export {sampleId};
+export async function stagedVideo(page:Page){
+ await page.goto('/');
+ // Playwright launches an isolated fake camera; no physical camera is accessed.
+ const bytes=await page.evaluate(async()=>{const stream=await navigator.mediaDevices.getUserMedia({video:{width:320,height:180},audio:false});const chunks:BlobPart[]=[];const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'});recorder.ondataavailable=e=>chunks.push(e.data);const stopped=new Promise<void>(resolve=>recorder.onstop=()=>resolve());recorder.start();await new Promise(r=>setTimeout(r,800));recorder.stop();await stopped;stream.getTracks().forEach(t=>t.stop());return [...new Uint8Array(await new Blob(chunks,{type:'video/webm'}).arrayBuffer())];});return Buffer.from(bytes);
+}
 export async function backend(page:Page){
  const state:{job:Job;saves:Review[];conflict:boolean;incompatible:boolean;saveGate:Promise<void>|null;report:unknown;confirms:number;renders:number}={job:sampleJob(),saves:[],conflict:false,incompatible:false,saveGate:null,report:null,confirms:0,renders:0};
  await page.route('**/api/v1/**',async route=>{
