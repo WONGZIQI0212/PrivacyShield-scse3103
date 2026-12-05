@@ -1,42 +1,36 @@
-import {useEffect,useRef,useState} from 'react';
-import {MOCK} from './api';
-import type {Detection} from './types';
-type S='idle'|'starting'|'live'|'denied'|'insecure'|'error'|'closed';
-const TXT:Record<S,string>={idle:'Camera is off.',starting:'Starting camera…',live:'Live. Alerts are advisory only; nothing is masked or recorded.',denied:'Camera permission denied. Allow it in the browser, or upload a video instead.',insecure:'Camera needs HTTPS or localhost. Upload a video instead.',error:'Camera or engine error. Retry, or upload a video instead.',closed:'Connection to the engine closed. Retry, or upload a video instead.'};
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {api,errText,MOCK} from './api';
+import {LiveChannel,newAlert,scanDescription,type Alert,type ChannelState} from './liveChannel';
+import {evidenceLabels,type LiveResult} from './contracts';
 export default function Live({onUpload}:{onUpload:()=>void}){
- const v=useRef<HTMLVideoElement>(null),stop=useRef<()=>void>(()=>{});
- const [s,setS]=useState<S>('idle'),[facing,setFacing]=useState('environment'),[dets,setDets]=useState<Detection[]>([]),[dim,setDim]=useState({w:1280,h:720});
- const [lat,setLat]=useState<number|null>(null),[drop,setDrop]=useState(0),[log,setLog]=useState<{t:number;c:string;e:string}[]>([]);
- useEffect(()=>()=>stop.current(),[]);
- const start=async(f=facing)=>{stop.current();
-  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){setS('insecure');return}
-  setS('starting');let stream:MediaStream;
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:f}},audio:false})}catch(e){setS((e as DOMException).name==='NotAllowedError'?'denied':'error');return}
-  const el=v.current!;el.srcObject=stream;await el.play().catch(()=>{});
-  const vw=el.videoWidth||1280,vh=el.videoHeight||720,k=Math.min(1,1280/vw,720/vh),w=Math.round(vw*k),h=Math.round(vh*k);setDim({w,h});
-  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
-  let ws:WebSocket|null=null,seq=0,inflight=0,sentAt=0,lastAt=0;
-  if(!MOCK){ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/api/v1/live`);
-   ws.onopen=()=>ws!.send(JSON.stringify({type:'hello',protocol:1,client_id:crypto.randomUUID(),frame_width:w,frame_height:h}));
-   ws.onmessage=ev=>{const m=JSON.parse(ev.data);
-    if(m.type==='result'){inflight=0;lastAt=Date.now();setLat(lastAt-sentAt);if(m.dropped)setDrop(d=>d+1);setDets(m.detections);
-     setLog(l=>{let n=l;for(const d of m.detections as Detection[]){if(d.category!=='PHONE'&&d.category!=='ADDRESS')continue;if(!n.some(x=>x.c===d.category&&lastAt-x.t<5000))n=[{t:lastAt,c:d.category,e:d.evidence[0]?.code??''},...n].slice(0,8)}return n})}
-    else if(m.type==='error'){inflight=0;setS('error')}};
-   ws.onclose=()=>setS(p=>p==='live'?'closed':p)}
-  const timer=window.setInterval(()=>{if(Date.now()-lastAt>2500)setDets([]);
-   if(inflight&&Date.now()-sentAt>5000){inflight=0;setDrop(d=>d+1)}
-   if(!ws||ws.readyState!==1||inflight||!el.videoWidth)return;
-   cv.getContext('2d')!.drawImage(el,0,0,w,h);seq++;inflight=seq;sentAt=Date.now();
-   ws.send(JSON.stringify({type:'frame',seq,captured_at_ms:Math.round(performance.now()),jpeg_base64:cv.toDataURL('image/jpeg',.7).split(',')[1]}))},800);
-  stop.current=()=>{clearInterval(timer);ws?.close();stream.getTracks().forEach(t=>t.stop());el.srcObject=null;setDets([]);stop.current=()=>{}};
-  setS('live')};
- const on=s==='live'||s==='starting';
- return<div className="page"><div className="card"><h1>Live Camera</h1>
-  <p role="status">{on?'● ':''}{TXT[s]}{MOCK&&on?' (mock mode: no engine connected)':''}</p>
-  <div className="stage cam"><video ref={v} muted playsInline/><svg viewBox={`0 0 ${dim.w} ${dim.h}`} preserveAspectRatio="xMidYMid meet">
-   {dets.map(d=><g key={d.detection_id}><rect {...d.box} className={d.category==='UNCERTAIN'?'unc':`mk ${d.category}`}/><text x={d.box.x+4} y={d.box.y-6} fontSize={dim.w/50}>{d.category==='UNCERTAIN'?'! ':''}{d.category}</text></g>)}</svg></div>
-  <div className="acts">{on?<button onClick={()=>{stop.current();setS('idle')}}>Stop</button>:<button className="pri" onClick={()=>start()}>Start camera</button>}
-   <button disabled={!on} onClick={()=>{const f=facing==='user'?'environment':'user';setFacing(f);start(f)}}>Switch camera</button>
-   <button onClick={()=>{stop.current();setS('idle');onUpload()}}>Upload a video instead</button></div>
-  <p>Scan about every 0.8 s, one frame at a time · latency: {lat==null?'n/a':`${lat} ms`} · dropped: {drop}</p>
-  <h2>Alerts this session</h2>{log.length?<ul>{log.map(l=><li key={l.t+l.c}>! {l.c} · {l.e}</li>)}</ul>:<p className="mu">No alerts yet. No alert does not mean the scene is safe.</p>}</div></div>}
+ const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),channel=useRef<LiveChannel|null>(null),generation=useRef(0),alive=useRef(true),history=useRef<Alert[]>([]);
+ const [phase,setPhase]=useState<'off'|'starting'|'on'>('off'),[facing,setFacing]=useState<'user'|'environment'>('environment'),[device,setDevice]=useState(''),[devices,setDevices]=useState<MediaDeviceInfo[]>([]),[dim,setDim]=useState({w:1280,h:720}),[status,setStatus]=useState<ChannelState>({connected:false,message:'Scanning is off.',retrying:false}),[latest,setLatest]=useState<{result:LiveResult;captured:number;latency:number}|null>(null),[alerts,setAlerts]=useState<Alert[]>([]),[error,setError]=useState(''),[drops,setDrops]=useState(0),[clock,setClock]=useState(0);
+ const stop=useCallback(()=>{generation.current++;channel.current?.stop();channel.current=null;const active=stream.current;stream.current=null;if(video.current)video.current.onresize=null;active?.getTracks().forEach(t=>{t.onended=null;t.stop();});if(video.current)video.current.srcObject=null;if(alive.current){setPhase('off');setLatest(null);setStatus({connected:false,message:'Scanning is off.',retrying:false});}},[]);
+ useEffect(()=>{alive.current=true;const timer=setInterval(()=>setClock(performance.now()),250);return()=>{alive.current=false;clearInterval(timer);stop();};},[stop]);
+ const start=async(nextFacing=facing,nextDevice=device)=>{stop();const token=generation.current;setError('');setPhase('starting');setDrops(0);setAlerts([]);history.current=[];setLatest(null);
+ if(!isSecureContext||!navigator.mediaDevices?.getUserMedia){setPhase('off');setError('Camera needs a secure origin (trusted HTTPS, or localhost for desktop). Upload a video instead.');return;}
+ try{const acquired=await navigator.mediaDevices.getUserMedia({video:{...(nextDevice?{deviceId:{exact:nextDevice}}:{facingMode:{ideal:nextFacing}}),width:{ideal:1280,max:1280},height:{ideal:720,max:720}},audio:false});
+ if(!alive.current||token!==generation.current){acquired.getTracks().forEach(t=>t.stop());return;}stream.current=acquired;const el=video.current;if(!el){acquired.getTracks().forEach(t=>t.stop());return;}el.srcObject=acquired;await el.play();if(!alive.current||token!==generation.current){acquired.getTracks().forEach(t=>t.stop());return;}
+ navigator.mediaDevices.enumerateDevices().then(list=>{if(alive.current&&token===generation.current)setDevices(list.filter(d=>d.kind==='videoinput'));}).catch(()=>{});
+ acquired.getVideoTracks().forEach(track=>track.onended=()=>{if(token===generation.current){stop();setError('Camera disconnected. Retry or upload a video.');}});
+ setPhase('on');
+ let connectionVersion=0;const connect=async()=>{const connectionToken=++connectionVersion;channel.current?.stop();setLatest(null);const vw=el.videoWidth||1280,vh=el.videoHeight||720,scale=Math.min(1,1280/vw,720/vh),w=Math.max(1,Math.floor(vw*scale)),h=Math.max(1,Math.floor(vh*scale));setDim({w,h});
+ if(MOCK){setStatus({connected:false,retrying:false,message:'Mock preview only — no inference engine is connected.'});return;}
+ try{await api.session();if(!alive.current||token!==generation.current||connectionToken!==connectionVersion)return;const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const live=new LiveChannel({width:w,height:h,capture:()=>{if(el.readyState<2)return null;const captured=performance.now();canvas.getContext('2d')!.drawImage(el,0,0,w,h);return{captured,jpeg:canvas.toDataURL('image/jpeg',.72).split(',')[1]};},onState:s=>{if(alive.current&&token===generation.current&&connectionToken===connectionVersion){setStatus(s);if(!s.connected)setLatest(null);}},onDrop:()=>{if(alive.current&&token===generation.current&&connectionToken===connectionVersion)setDrops(d=>d+1);},onResult:(result,captured,latency)=>{if(!alive.current||token!==generation.current||connectionToken!==connectionVersion)return;setLatest({result,captured,latency});setStatus({connected:true,retrying:false,message:scanDescription(result.scan)});if(result.scan.status==='skipped')setDrops(d=>d+1);for(const d of result.detections){if(newAlert(history.current,d,captured)){history.current=[{category:d.category,proposed:d.proposed_category,box:d.box,captured,evidence:d.evidence.map(e=>e.code)},...history.current].slice(0,16);}}setAlerts([...history.current]);}});
+ channel.current=live;live.start();}catch(e){if(alive.current&&token===generation.current)setStatus({connected:false,retrying:false,message:errText(e)});}
+ };void connect();el.onresize=()=>{if(alive.current&&token===generation.current)void connect();};
+ }catch(e){if(alive.current&&token===generation.current){stop();setError(e instanceof DOMException&&e.name==='NotAllowedError'?'Camera permission denied. Allow it in your browser, or upload a video instead.':errText(e));}}
+ };
+ const fresh=!!latest&&clock-latest.captured<2000,shown=fresh&&latest.result.scan.status!=='failed'&&latest.result.scan.status!=='skipped'?latest.result.detections:[],mirrored=facing==='user'&&!device;
+ return <div className="page"><div className="card"><h1>Live Camera</h1><p role="status">Camera: <strong>{phase}</strong> · Server: <strong>{status.connected?'connected':'disconnected'}</strong> · Scanning: <strong>{phase==='on'&&fresh?scanDescription(latest!.result.scan):phase==='on'?'unavailable / awaiting a current result':'off'}</strong></p><p role="status">{status.message}</p>
+ <p className="mu">Sampled advisory alerts only. The preview remains unmasked; a working camera does not establish working inference.</p>
+ {error&&<p className="err" role="alert">{error}</p>}
+ <div className="stage cam"><video ref={video} muted playsInline style={{transform:mirrored?'scaleX(-1)':undefined}}/><svg viewBox={`0 0 ${dim.w} ${dim.h}`} preserveAspectRatio="xMidYMid meet" aria-label="Live detection overlay">{shown.map((d,i)=>{const box={...d.box,x:mirrored?dim.w-d.box.x-d.box.width:d.box.x};return<g key={i}><rect {...box} className={d.category==='UNCERTAIN'?'unc':`mk ${d.category}`} style={{fill:'none'}}/><text x={box.x+4} y={Math.max(18,box.y-6)} fontSize={Math.max(14,dim.w/50)}>{d.category==='UNCERTAIN'?'! ':''}{d.category}</text></g>;})}</svg></div>
+ <div className="acts">{phase!=='off'?<button onClick={stop}>Stop</button>:<button className="pri" onClick={()=>void start()}>Start camera</button>}<button disabled={phase!=='on'} onClick={()=>{const f=facing==='user'?'environment':'user';setFacing(f);setDevice('');void start(f,'');}}>Switch camera</button><button disabled={phase!=='on'||MOCK} onClick={()=>channel.current?.retry()}>Retry scanning</button><button onClick={()=>{stop();onUpload();}}>Upload a video instead</button></div>
+ <label>Camera device<select disabled={phase!=='on'} value={device} onChange={e=>{setDevice(e.target.value);void start(facing,e.target.value);}}><option value="">Front / rear preference</option>{devices.map((d,i)=><option key={d.deviceId} value={d.deviceId}>{d.label||`Camera ${i+1}`}</option>)}</select></label>
+ <p>Target: one sample per second, at most one outstanding frame · Capture-to-response: {latest?`${Math.round(latest.latency)} ms`:'N/A'} · Engine processing: {latest?`${Math.round(latest.result.scan.processing_ms)} ms`:'N/A'} · Dropped: {drops}</p>
+ <p>Last response frame: {latest?`${Math.max(0,(clock-latest.captured)/1000).toFixed(1)} seconds ago`:'not checked'}. {latest&&!fresh?'Result is stale; boxes have been cleared.':''}</p>
+ <h2>Alerts this session</h2>{alerts.length?<ul>{alerts.map((a,i)=><li key={i}>! {a.category}{a.category==='UNCERTAIN'?` (suggestion: ${a.proposed??'none'})`:''} · {a.evidence.map(code=>evidenceLabels[code as keyof typeof evidenceLabels]??code).join(', ')}</li>)}</ul>:<p className="mu">No alerts yet. No alert does not mean the scene is safe.</p>}
+ </div></div>;
+}

@@ -4,7 +4,7 @@ export default defineConfig({
   use: { channel: process.env.PW_CHANNEL === 'chromium' ? undefined : (process.env.PW_CHANNEL || 'chrome'), headless: true, launchOptions:{args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']} },
   projects: [
     { name: 'mock-observations', testMatch: 'import-assessment.spec.ts', use: { baseURL: 'http://127.0.0.1:5175' } },
-    { name: 'api-compatibility', testMatch: 'v3-compatibility.spec.ts', use: { baseURL: 'http://127.0.0.1:5176' } },
+    { name: 'api-compatibility', testMatch: ['v3-compatibility.spec.ts','camera.spec.ts'], use: { baseURL: 'http://127.0.0.1:5176' } },
   ],
   webServer: [
     { command: 'npm run dev:mock -- --port 5175', url: 'http://127.0.0.1:5175', reuseExistingServer: false },
