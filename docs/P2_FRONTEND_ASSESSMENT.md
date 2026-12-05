@@ -1,5 +1,12 @@
 # P2 replacement frontend assessment — 5 December 2026
 
+> **Historical import assessment, superseded by the implementation.** The v1
+> defects and missing capabilities below describe the original import only.
+> Contract-v3 review/output, camera recovery, recording, PWA and Evaluation Lab
+> client implementations now exist. See [P2_HANDOFF.md](P2_HANDOFF.md) for current
+> behavior, 32 unit / 25 browser checks and the remaining real provider/device
+> acceptance. The original findings are retained for traceability.
+
 **Verdict: useful UI prototype; does not yet fulfil the current P2 project requirements.**
 
 The user-provided `Group Project/ps` source replaces the previous `frontend/` on
