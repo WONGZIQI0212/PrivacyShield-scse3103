@@ -1,49 +1,66 @@
-import {useEffect,useRef,useState} from 'react';
-import {api,errText,sleep,MOCK} from './api';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {useBlocker,useLocation,useNavigate} from 'react-router-dom';
+import {api,errText,expired,MOCK} from './api';
 import Studio from './Studio';
 import Live from './Live';
 import type {Report} from './types';
-type Page='upload'|'studio'|'live'|'report';
+import {RequestError} from './http';
 export default function App(){
- const [p,setP]=useState<Page>('upload'),[id,setId]=useState<string|null>(null);
- useEffect(()=>{api.session().catch(()=>{})},[]);
- const tabs:[Page,string,boolean][]=[['upload','Upload',true],['studio','Review Studio',!!id],['live','Live Camera',true],['report','Report',!!id]];
- return<><nav aria-label="Main"><b>PrivacyShield</b>{tabs.map(([k,l,ok])=><button key={k} disabled={!ok} title={ok?'':'Upload a video first'} aria-current={p===k?'page':undefined} onClick={()=>setP(k)}>{l}</button>)}</nav>
-  {MOCK&&<p role="status" style={{margin:0,padding:'12px 16px',background:'#fff2cc',color:'#57420a'}}><strong>Development mock only.</strong> Progress, detections, reports and render readiness are artificial. No selected file is uploaded or analyzed and no protected export is produced.</p>}
-  {p==='upload'&&<Upload onReady={i=>{setId(i);setP('studio')}}/>}
-  {id&&<div hidden={p!=='studio'}><Studio key={id} jobId={id}/></div>}
-  {p==='live'&&<Live onUpload={()=>setP('upload')}/>}
-  {p==='report'&&id&&<ReportPage jobId={id}/>}</>}
-function Upload({onReady}:{onReady:(id:string)=>void}){
- const [f,setF]=useState<File|null>(null),[info,setInfo]=useState(''),[busy,setBusy]=useState(false),[prog,setProg]=useState(0),[status,setStatus]=useState(''),[err,setErr]=useState('');
- const stop=useRef(false),jid=useRef('');
- useEffect(()=>()=>{stop.current=true},[]);
- const pick=(file:File|null)=>{setF(file);setErr('');setInfo('');if(!file)return;
-  const u=URL.createObjectURL(file),v=document.createElement('video');
-  v.onloadedmetadata=()=>{setInfo(`${(file.size/1048576).toFixed(1)} MiB · ${v.duration.toFixed(1)} s · ${v.videoWidth}×${v.videoHeight}`);if(file.size>200*1048576||v.duration>60)setErr('Over the default limit (60 s, 200 MiB). The server decides.');URL.revokeObjectURL(u)};
-  v.onerror=()=>{setInfo(`${(file.size/1048576).toFixed(1)} MiB`);URL.revokeObjectURL(u)};v.src=u};
- const go=async()=>{if(!f||busy)return;setBusy(true);setErr('');stop.current=false;
-  try{jid.current=await api.upload(f);
-   while(!stop.current){const j=await api.job(jid.current);setStatus(j.status);setProg(j.progress);
-    if(j.status==='review_required'){onReady(jid.current);break}
-    if(j.status==='failed'||j.status==='cancelled'){setErr(j.error?.message??`Job ${j.status}.`);break}
-    await sleep(600)}}catch(e){setErr(errText(e))}setBusy(false)};
- const cancel=async()=>{stop.current=true;try{await api.cancel(jid.current)}catch(e){setErr(errText(e))}setBusy(false);setStatus('cancelled')};
- return<div className="page"><div className="card"><h1>Protect personal details in your videos</h1>
-  <p>Finds Malaysian phone numbers and addresses. Processing stays on your laptop. You must review the result before export.</p>
-  <label>Video (MP4 or WebM, up to 60 s, 200 MiB)<br/><input type="file" accept="video/mp4,video/webm" disabled={busy} onChange={e=>pick(e.target.files?.[0]??null)}/></label>
-  {f&&<p>{f.name} · {info}</p>}{err&&<p role="alert" className="err">✕ {err}</p>}
-  <div className="acts"><button className="pri" disabled={!f||busy} onClick={go}>Start analysis</button>{busy&&<button onClick={cancel}>Cancel</button>}</div>
-  {(busy||status)&&<p role="status">{status||'uploading'}{busy&&status?` · ${Math.round(prog*100)}%`:''}{busy&&!status?' (uploading…)':''}</p>}</div></div>}
+ const location=useLocation(),navigate=useNavigate(),match=location.pathname.match(/^\/jobs\/([^/]+)\/(review|verification|report)$/);
+ const current=match?.[1]??null,p=location.pathname==='/camera'?'live':location.pathname==='/lab'?'lab':match?.[2]==='report'?'report':match?'studio':'upload';
+ const [lastId,setLastId]=useState<string|null>(current),[dirty,setDirty]=useState(false),[health,setHealth]=useState('Checking engine…');
+ const dirtyRef=useRef(false),onDirty=useCallback((value:boolean)=>{dirtyRef.current=value;setDirty(value);},[]);const blocker=useBlocker(useCallback(()=>dirtyRef.current,[]));
+ useEffect(()=>{if(current)setLastId(current);},[current]);
+ useEffect(()=>{const abort=new AbortController();api.health(abort.signal).then(h=>setHealth(MOCK?'Development fixtures · no inference':h.easyocr_ready&&h.rapidocr_ready&&h.ml_ready&&h.ffmpeg_ready?'Engine ready':'Engine degraded — check capabilities')).catch(e=>{if(!abort.signal.aborted)setHealth(errText(e));});return()=>abort.abort();},[]);
+ useEffect(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);},[dirty]);
+ const tabs=[['upload','Upload','/'],['studio','Review Studio',lastId?`/jobs/${lastId}/review`:''],['live','Live Camera','/camera'],['report','Report',lastId?`/jobs/${lastId}/report`:'']] as const;
+ return <><a className="skip" href="#workspace">Skip to workspace</a><nav aria-label="Main"><b>PrivacyShield</b>{tabs.map(([key,label,url])=><button key={key} disabled={!url} title={url?'':'Upload a video first'} aria-current={p===key?'page':undefined} onClick={()=>navigate(url)}>{label}</button>)}<button aria-current={p==='lab'?'page':undefined} onClick={()=>navigate('/lab')}>Evaluation Lab</button></nav>
+ <div className="health" role="status">{health}</div>
+ {MOCK&&<p className="mock-banner" role="status"><strong>Development mock only.</strong> Sample detections and counts are artificial. The selected file stays in browser memory; no OCR or protected export is produced.</p>}
+ {blocker.state==='blocked'&&<section className="dialog" role="alertdialog" aria-label="Unsaved work"><h2>Leave this page?</h2><p>Your unsaved review, active transfer or recording may be lost.</p><button autoFocus onClick={()=>blocker.reset()}>Keep working</button><button onClick={()=>blocker.proceed()}>Discard and leave</button></section>}
+ <div id="workspace">
+ {p==='upload'&&<Upload onDirty={onDirty} onReady={id=>{setLastId(id);onDirty(false);navigate(`/jobs/${id}/review`);}}/>}
+ {p==='studio'&&current&&<Studio key={current} jobId={current} onDirty={onDirty}/>}
+ {p==='live'&&<Live onUpload={()=>navigate('/')}/>}
+ {p==='report'&&current&&<ReportPage jobId={current}/>}
+ {p==='lab'&&<div className="page"><div className="card"><h1>Evaluation Lab</h1><p>Measured artifact presentation is being connected in the next implementation stage.</p></div></div>}
+ </div><footer>Detection can miss text. Review the video and rendered output before sharing. Malaysian phone numbers and personal addresses only.</footer></>;
+}
+function Upload({onReady,onDirty}:{onReady:(id:string)=>void;onDirty:(v:boolean)=>void}){
+ const [f,setF]=useState<File|null>(null),[info,setInfo]=useState(''),[busy,setBusy]=useState(false),[progress,setProgress]=useState<number|null>(null),[phase,setPhase]=useState(''),[jobProgress,setJobProgress]=useState(0),[error,setError]=useState(''),[problem,setProblem]=useState(''),[cancelPrompt,setCancelPrompt]=useState(false);
+ const active=useRef<AbortController|null>(null),jobId=useRef(''),alive=useRef(true),lock=useRef(false);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;active.current?.abort();onDirty(false);};},[onDirty]);
+ useEffect(()=>{setInfo('');setProblem('');if(!f)return;const pre=preflight(f);if(pre){setProblem(pre);return;}let current=true;const url=URL.createObjectURL(f),video=document.createElement('video');video.preload='metadata';
+ video.onloadedmetadata=()=>{if(current){setInfo(`${(f.size/1048576).toFixed(1)} MiB · ${Number.isFinite(video.duration)?video.duration.toFixed(1):'unknown'} s · ${video.videoWidth}×${video.videoHeight}`);if(Number.isFinite(video.duration)&&video.duration>60)setProblem('Video exceeds the 60-second default limit.');if(video.videoWidth>1920||video.videoHeight>1080)setProblem('Video exceeds the 1920×1080 default dimensions.');}URL.revokeObjectURL(url);};
+ video.onerror=()=>{if(current)setInfo(`${(f.size/1048576).toFixed(1)} MiB · Metadata unavailable; server validation is required`);URL.revokeObjectURL(url);};video.src=url;return()=>{current=false;video.removeAttribute('src');video.load();URL.revokeObjectURL(url);};},[f]);
+ const go=async()=>{if(!f||problem||preflight(f)||lock.current)return;lock.current=true;const abort=new AbortController();active.current=abort;jobId.current='';setBusy(true);onDirty(true);setError('');setPhase('Uploading');setProgress(null);
+ try{const id=await api.upload(f,{signal:abort.signal,onProgress:setProgress});jobId.current=id;
+  while(!abort.signal.aborted&&alive.current){const j=await api.job(id,abort.signal);if(abort.signal.aborted)return;setPhase(j.status);setJobProgress(j.progress);if(j.status==='review_required'){onDirty(false);onReady(id);return;}if(j.status==='failed'||j.status==='cancelled')throw new Error(j.error?.message??`Job ${j.status}.`);await delay(1000,abort.signal);}
+ }catch(e){if(alive.current&&!abort.signal.aborted)setError(errText(e));}finally{lock.current=false;if(alive.current){setBusy(false);onDirty(false);}}};
+ const cancel=async()=>{active.current?.abort();try{if(jobId.current){await api.cancel(jobId.current);setPhase('cancelled');}else setError('Transfer stopped. If the server already received it, check before uploading again.');}catch(e){setError(errText(e));}setCancelPrompt(false);setBusy(false);onDirty(false);};
+ return <div className="page"><div className="card"><h1>Protect personal details in your videos</h1><p>Finds Malaysian phone numbers and addresses. Processing stays on your laptop. You must review the result before export.</p>
+ <label>Video (MP4 or WebM, up to 60 s, 200 MiB, 1920×1080)<br/><input type="file" accept="video/mp4,video/webm,.mp4,.webm" disabled={busy} onChange={e=>{setF(e.target.files?.[0]??null);setError('');}}/></label>
+ <div className="drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)setF(e.dataTransfer.files[0]??null);}}>You can also drop a video here.</div>
+ {f&&<p>{f.name} · {info} <button disabled={busy} onClick={()=>setF(null)}>Remove file</button></p>}
+ {(error||problem)&&<p role="alert" className="err">{problem||error}</p>}
+ <div className="acts"><button className="pri" disabled={!f||!!problem||busy} onClick={()=>void go()}>Start analysis</button>{busy&&<button onClick={()=>setCancelPrompt(true)}>Cancel</button>}</div>
+ {busy&&<div role="status">{phase==='Uploading'?progress===null?'Connecting and uploading…':progress<1?`Uploading ${Math.round(progress*100)}%`:'Transfer complete; waiting for server validation…':`${phase} · ${Math.round(jobProgress*100)}%`}<progress max={1} value={phase==='Uploading'?progress??undefined:jobProgress}/></div>}
+ {phase==='cancelled'&&<p role="status">Job cancelled.</p>}
+ {cancelPrompt&&<section role="alertdialog" aria-label="Cancel upload"><p>Stop this transfer and cancel the created job, if any?</p><button onClick={()=>void cancel()}>Confirm cancellation</button><button onClick={()=>setCancelPrompt(false)}>Keep uploading</button></section>}
+ </div></div>;
+}
+export function preflight(file:File){return !/\.(mp4|webm)$/i.test(file.name)?'Choose MP4 or WebM. Codec support is checked by the server.':!file.size?'The selected file is empty.':file.size>200*1048576?'File exceeds 200 MiB.':'';}
+export function delay(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{const stop=()=>{clearTimeout(timer);reject(new DOMException('Stopped','AbortError'));};const timer=setTimeout(()=>{signal.removeEventListener('abort',stop);resolve();},ms);if(signal.aborted){stop();return;}signal.addEventListener('abort',stop,{once:true});});}
 function ReportPage({jobId}:{jobId:string}){
- const [r,setR]=useState<Report|null>(null),[e,setE]=useState('');
- useEffect(()=>{api.report(jobId).then(setR).catch(x=>setE(errText(x)))},[jobId]);
- if(e)return<div className="page"><p role="alert" className="err">✕ {e}</p></div>;if(!r)return<div className="page"><p role="status">Loading report…</p></div>;
- const vs={not_run:'○ Not automatically checked',passed:'✓ No residual risk found by this check',needs_review:'! Needs review',failed:'✕ Check failed'}[r.verification.status];
- return<div className="page"><div className="card"><h1>Privacy report</h1>
-  <p>Phone detections: {r.counts.phone} · Address detections: {r.counts.address} · Reviewed masks: {r.counts.reviewed_masks} · Unresolved intervals: {r.counts.unresolved_intervals}</p>
-  <p>Human review complete: {r.human_review_complete?'✓ yes':'! no'} · Duration: {(r.video_duration_ms/1000).toFixed(1)} s</p>
-  <p>Verification: <b>{vs}</b> ({r.verification.method}, {r.verification.residual_candidates} residual candidate(s))</p>
-  <h2>Limitations</h2><ul>{r.verification.limitations.map(l=><li key={l}>{l}</li>)}</ul>
-  <h2>Methods</h2><ul>{Object.entries(r.methods).map(([k,v])=><li key={k}>{k}: {v}</li>)}</ul>
-  <p className="mu">Counts are not accuracy. Inspect the exported video before sharing.</p></div></div>}
+ const [report,setReport]=useState<Report|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
+ useEffect(()=>{const abort=new AbortController();setReport(null);setError('');api.report(jobId,abort.signal).then(setReport).catch(e=>{if(!abort.signal.aborted)setError(errText(e));});return()=>abort.abort();},[jobId,retry]);
+ return <div className="page"><div className="card"><h1>Privacy report</h1>{error?<><p role="alert" className="err">{error}</p><button onClick={()=>setRetry(n=>n+1)}>Retry report</button></>:!report?<p role="status">Loading report…</p>:<>
+ <p>Phone detections: {report.counts.phone_detections} · Address detections: {report.counts.address_detections} · Uncertain candidates: {report.counts.uncertain_candidates}</p>
+ <p>Applied masks: {report.counts.applied_masks} · Reviewed regions: {report.counts.reviewed_regions} · Unresolved risks: {report.counts.unresolved_risks} · Reviewed false positives: {report.counts.reviewed_false_positives}</p>
+ <p>Human review: {report.user_review_complete?'complete':'incomplete'} · User confirmation: {report.user_confirmed?'confirmed':'not confirmed'} · Audio: {report.audio_preservation}</p>
+ <p>Verification: <strong>{report.verification.status.replaceAll('_',' ')}</strong> · {report.verification.checked_frame_count} checked frames · {report.verification.issues.filter(i=>!i.resolved).length} unresolved issues</p>
+ <h2>Methods</h2><dl>{Object.entries(report.method_versions).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+ <h2>Actual processing times</h2><p>Analysis: {report.processing_ms.analysis} ms · Render: {report.processing_ms.render} ms · Verification: {report.processing_ms.verification} ms</p>
+ <h2>Limitations</h2><ul>{[...report.limitations,...report.verification.limitations].map((l,i)=><li key={i}>{l}</li>)}</ul><p>Counts are not accuracy. A verification pass does not guarantee privacy.</p>
+ </>}</div></div>;
+}

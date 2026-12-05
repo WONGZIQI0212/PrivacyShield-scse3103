@@ -1,102 +1,82 @@
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useReducer,useRef,useState} from 'react';
 import type {PointerEvent} from 'react';
-import {api,ApiFail,errText,exportUrl,sleep,sourceUrl} from './api';
+import {api,ApiFail,errText,expired,MOCK,sourceUrl} from './api';
 import {boxAt,clipBox,fit,setBoxAt,toDisplay,toOriginal} from './coords';
-import type {Box,Detection,Job,Mask} from './types';
-const EV:Record<string,string>={CUE_TEL_EN:'Nearby "Tel" cue',CUE_ALAMAT_MS:'Nearby "Alamat" cue (Malay)',PHONE_FORMAT_MY:'Malaysian phone format',NEGATIVE_ORDER_ID:'Looks like an order ID',SPATIAL_LABEL_VALUE:'Label above value',TRACK_PROPAGATED:'Carried from earlier frame'};
-const RS:Record<string,string>={tracking_gap:'Tracking gap',uncertain_classification:'Uncertain',low_ocr_confidence:'Low OCR confidence',verification_candidate:'Verification candidate'};
-const band=(c:number)=>c>=.8?'High':c>=.5?'Medium':'Low';
-const sec=(v:number)=>`${(v/1000).toFixed(1)}s`;
-type Cat='PHONE'|'ADDRESS';
-type Drag={mode:'draw'|'move'|'resize';id:string;px:number;py:number;orig:Box}|null;
-
-export default function Studio({jobId}:{jobId:string}){
- const [job,setJob]=useState<Job|null>(null),[masks,setMasks]=useState<Mask[]>([]),[resolved,setResolved]=useState<Set<string>>(new Set());
- const [dec,setDec]=useState<Partial<Record<string,'accepted'|'dismissed'>>>({}),[sel,setSel]=useState<string|null>(null),[tool,setTool]=useState<'select'|'add'>('select');
- const [t,setT]=useState(0),[dirty,setDirty]=useState(false),[msg,setMsg]=useState(''),[conflict,setConflict]=useState(false),[noVideo,setNoVideo]=useState(false);
- const [size,setSize]=useState({cw:640,ch:360}),[playing,setPlaying]=useState(false);
- const vref=useRef<HTMLVideoElement>(null),stage=useRef<HTMLDivElement>(null),drag=useRef<Drag>(null),alive=useRef(true);
- useEffect(()=>()=>{alive.current=false},[]);
- const load=useCallback(async()=>{const j=await api.job(jobId);setJob(j);setMasks(j.masks);setResolved(new Set(j.review_intervals.filter(r=>r.resolved).map(r=>r.interval_id)));setDirty(false);setConflict(false)},[jobId]);
- useEffect(()=>{load().catch(e=>setMsg(errText(e)))},[load]);
- const ready=!!job;
- useEffect(()=>{const el=stage.current;if(!el)return;const ro=new ResizeObserver(()=>setSize({cw:el.clientWidth,ch:el.clientHeight}));ro.observe(el);return()=>ro.disconnect()},[ready]);
- useEffect(()=>{let r=0;const f=()=>{const v=vref.current;if(v&&!v.paused)setT(Math.round(v.currentTime*1000));r=requestAnimationFrame(f)};r=requestAnimationFrame(f);return()=>cancelAnimationFrame(r)},[]);
- if(!job||!job.video)return<div className="page"><p role="status">{msg||'Loading job…'}</p></div>;
- const V=job.video,st={vw:V.width,vh:V.height,...size},dur=V.duration_ms;
- const seek=(ms:number)=>{const v=vref.current;if(v)v.currentTime=ms/1000;setT(Math.round(ms))};
- const upd=(id:string,f:(m:Mask)=>Mask)=>{setMasks(a=>a.map(m=>m.mask_id===id?f(m):m));setDirty(true)};
- const cur=masks.find(m=>m.mask_id===sel)||null,curBox=cur?(boxAt(cur,t)??cur.keyframes[0]?.box??null):null;
- const pt=(e:PointerEvent<SVGSVGElement>)=>{const r=e.currentTarget.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
- const down=(e:PointerEvent<SVGSVGElement>)=>{const p=pt(e),tg=e.target as SVGElement,mid=tg.dataset.mask;
-  if(mid){const m=masks.find(x=>x.mask_id===mid),b=m&&boxAt(m,t);setSel(mid);if(!b)return;drag.current={mode:tg.dataset.handle?'resize':'move',id:mid,px:p.x,py:p.y,orig:b};e.currentTarget.setPointerCapture(e.pointerId)}
-  else if(tool==='add'){const id=crypto.randomUUID(),b=toOriginal({x:p.x,y:p.y,width:1,height:1},st);
-   setMasks(a=>[...a,{mask_id:id,source_detection_id:null,category:'PHONE',style:'solid',start_ms:t,end_ms:Math.min(dur,t+3000),keyframes:[{time_ms:t,box:b}],review_status:'edited'}]);
-   setSel(id);setDirty(true);drag.current={mode:'draw',id,px:p.x,py:p.y,orig:b};e.currentTarget.setPointerCapture(e.pointerId)}
-  else setSel(null)};
- const move=(e:PointerEvent<SVGSVGElement>)=>{const d=drag.current;if(!d)return;const p=pt(e),s=fit(st),dx=(p.x-d.px)/s.scale,dy=(p.y-d.py)/s.scale;let b:Box;
-  if(d.mode==='move')b=clipBox({...d.orig,x:d.orig.x+dx,y:d.orig.y+dy},V.width,V.height);
-  else if(d.mode==='resize')b=clipBox({...d.orig,width:Math.max(8,d.orig.width+dx),height:Math.max(8,d.orig.height+dy)},V.width,V.height);
-  else b=toOriginal({x:Math.min(p.x,d.px),y:Math.min(p.y,d.py),width:Math.abs(p.x-d.px),height:Math.abs(p.y-d.py)},st);
-  upd(d.id,m=>setBoxAt(m,t,b))};
- const up=()=>{const d=drag.current;drag.current=null;if(d?.mode==='draw'){const m=masks.find(x=>x.mask_id===d.id),b=m&&m.keyframes[0].box;if(b&&(b.width<8||b.height<8)){setMasks(a=>a.filter(x=>x.mask_id!==d.id));setSel(null)}setTool('select')}};
- const retime=(m:Mask,k:'start_ms'|'end_ms',v:number)=>{const s=k==='start_ms'?v:m.start_ms,e=k==='end_ms'?v:m.end_ms;
-  if(!(s>=0&&e<=dur&&s<e)){setMsg('Start must be before end and inside the video.');return}setMsg('');
-  upd(m.mask_id,x=>({...x,start_ms:s,end_ms:e,review_status:'edited',keyframes:x.keyframes.map(q=>({...q,time_ms:Math.min(Math.max(q.time_ms,s),e-1)}))}))};
- const act=(d:Detection,a:'accept'|'dismiss',cat?:Cat)=>{const c=cat??(d.category==='PHONE'||d.category==='ADDRESS'?d.category:null);
-  if(a==='dismiss'){setMasks(x=>x.filter(m=>m.source_detection_id!==d.detection_id));setDec(s=>({...s,[d.detection_id]:'dismissed'}))}
-  else if(c){setMasks(x=>x.some(m=>m.source_detection_id===d.detection_id)?x.map(m=>m.source_detection_id===d.detection_id?{...m,review_status:'accepted'}:m)
-   :[...x,{mask_id:crypto.randomUUID(),source_detection_id:d.detection_id,category:c,style:'solid',start_ms:d.start_ms,end_ms:d.end_ms,keyframes:[{time_ms:d.start_ms,box:d.box}],review_status:'accepted'}]);setDec(s=>({...s,[d.detection_id]:'accepted'}))}
-  setDirty(true)};
- const open=job.review_intervals.filter(r=>!resolved.has(r.interval_id)).length;
- const pend=job.detections.filter(d=>d.category==='UNCERTAIN'&&!dec[d.detection_id]).length+masks.filter(m=>m.review_status==='unreviewed').length;
- const save=async(complete=false)=>{setMsg('Saving…');try{const r=await api.save(jobId,job.revision,masks,[...resolved],complete);setJob(r.job);setMasks(r.job.masks);setDirty(false);setMsg(complete?'Review marked complete.':'Saved.')}
-  catch(e){if(e instanceof ApiFail&&e.err.code==='REVISION_CONFLICT')setConflict(true);setMsg(errText(e))}};
- const render=async()=>{setMsg('');try{await api.render(jobId,job.revision);while(alive.current){await sleep(600);const j=await api.job(jobId);setJob(j);if(j.status!=='rendering'&&j.status!=='verifying'){if(j.status==='review_required')setMsg('Review required again. Check unresolved items.');break}}}catch(e){setMsg(errText(e))}};
- const busy=job.status==='rendering'||job.status==='verifying';
- const vlabel={not_run:'Not automatically checked',passed:'No residual risk found by this check',needs_review:'Needs review',failed:'Check failed'}[job.verification_status];
- return<div className="studio">
-  <aside className="panel" aria-label="Tools"><h2>Tools</h2>
-   <button aria-pressed={tool==='select'} onClick={()=>setTool('select')}>Select / move</button>
-   <button aria-pressed={tool==='add'} onClick={()=>setTool('add')}>Add mask</button>
-   <button disabled={!cur} onClick={()=>{if(cur){setMasks(a=>a.filter(m=>m.mask_id!==cur.mask_id));setSel(null);setDirty(true)}}}>Delete mask</button>
-   <p className="mu">Drag a mask to move, drag its square to resize. Exact values are in the right panel.</p></aside>
-  <main className="panel"><div className="stage" ref={stage}>
-    <video ref={vref} src={sourceUrl(jobId)} onError={()=>setNoVideo(true)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onSeeked={e=>setT(Math.round(e.currentTarget.currentTime*1000))}/>
-    <svg aria-label="Mask overlay" onPointerDown={down} onPointerMove={move} onPointerUp={up} style={{touchAction:'none',cursor:tool==='add'?'crosshair':'default'}}>
-     {job.detections.filter(d=>d.category==='UNCERTAIN'&&t>=d.start_ms&&t<d.end_ms).map(d=>{const b=toDisplay(d.box,st);return<g key={d.detection_id}><rect {...b} className="unc"/><text x={b.x+4} y={b.y-5}>! UNCERTAIN</text></g>})}
-     {masks.map(m=>{const b=boxAt(m,t);if(!b)return null;const d=toDisplay(b,st),on=m.mask_id===sel;
-      return<g key={m.mask_id}><rect data-mask={m.mask_id} {...d} className={`mk ${m.category}${on?' on':''}`}/><text x={d.x+4} y={d.y-5}>{m.category} · {m.review_status}</text>
-       {on&&<rect data-mask={m.mask_id} data-handle="1" x={d.x+d.width-6} y={d.y+d.height-6} width={12} height={12} className="hd"/>}</g>})}
-    </svg>{noVideo&&<p className="mu over">No video source. In mock mode put a clip at public/sample.mp4.</p>}</div>
-   <div className="ctl"><button onClick={()=>{const v=vref.current;if(v)playing?v.pause():v.play()}}>{playing?'Pause':'Play'}</button>
-    <span className="tab">{sec(t)} / {sec(dur)}</span>
-    <input type="range" aria-label="Seek" min={0} max={dur} step={Math.round(1000/V.fps)} value={t} onChange={e=>seek(+e.target.value)}/></div>
-   <p className="mu">Overlay is a preview of mask position only. The server renders the real output.</p></main>
-  <aside className="panel" aria-label="Review"><h2>AI Detections</h2>
-   <ul className="list">{job.detections.map(d=>{const mk=masks.find(m=>m.source_detection_id===d.detection_id),s=dec[d.detection_id]??mk?.review_status??d.review_status;
-    return<li key={d.detection_id}><button className="item" onClick={()=>{seek(d.start_ms);if(mk)setSel(mk.mask_id)}}>
-     <b>{d.category}</b> {sec(d.start_ms)}–{sec(d.end_ms)} · {band(d.confidence)} ({d.confidence.toFixed(2)}) {d.text_preview}<br/><small>{d.evidence.map(e=>EV[e.code]??e.code).join(', ')} · {s==='accepted'||s==='edited'?'✓':'!'} {s}</small></button>
-     <span className="acts">{d.category==='UNCERTAIN'?<><button onClick={()=>act(d,'accept','PHONE')}>Mask as phone</button><button onClick={()=>act(d,'accept','ADDRESS')}>Mask as address</button></>:<button onClick={()=>act(d,'accept')}>Accept</button>}<button onClick={()=>act(d,'dismiss')}>Dismiss</button></span></li>})}</ul>
-   <h3>Review queue ({open} open)</h3>
-   <ul className="list">{job.review_intervals.map(r=>{const ok=resolved.has(r.interval_id);return<li key={r.interval_id}><button className="item" onClick={()=>seek(r.start_ms)}>{ok?'✓':'!'} {RS[r.reason]} {sec(r.start_ms)}–{sec(r.end_ms)} · {ok?'resolved':'needs action'}</button>
-    <span className="acts"><button disabled={ok} onClick={()=>{setResolved(s=>new Set(s).add(r.interval_id));setDirty(true)}}>I checked this</button></span></li>})}</ul>
-   {cur&&curBox&&<fieldset><legend>Selected mask</legend>
-    {(['x','y','width','height'] as const).map(k=><label key={k}>{k}<input type="number" value={curBox[k]} onChange={e=>upd(cur.mask_id,m=>setBoxAt(m,t,clipBox({...curBox,[k]:+e.target.value},V.width,V.height)))}/></label>)}
-    <label>start ms<input type="number" value={cur.start_ms} onChange={e=>retime(cur,'start_ms',+e.target.value)}/></label>
-    <label>end ms<input type="number" value={cur.end_ms} onChange={e=>retime(cur,'end_ms',+e.target.value)}/></label>
-    <label>style<select value={cur.style} onChange={e=>upd(cur.mask_id,m=>({...m,style:e.target.value as Mask['style'],review_status:'edited'}))}><option value="solid">Solid</option><option value="blur">Blur</option><option value="pixelate">Pixelate</option></select></label>
-    <label>type<select value={cur.category} onChange={e=>upd(cur.mask_id,m=>({...m,category:e.target.value as Cat,review_status:'edited'}))}><option>PHONE</option><option>ADDRESS</option></select></label></fieldset>}
-   <p role="status">{msg}</p>
-   {conflict&&<button onClick={()=>load().then(()=>setMsg('Reloaded latest server version.'))}>Reload latest (discards my unsaved edits)</button>}
-   <div className="acts"><button disabled={!dirty||busy} onClick={()=>save()}>{dirty?'Save (unsaved changes)':'Saved'}</button>
-    <button disabled={dirty||open>0||pend>0||busy} onClick={()=>save(true)} title={open||pend?`${open} interval(s) and ${pend} item(s) still need action`:''}>Mark review complete</button>
-    <button className="pri" disabled={!job.review_complete||dirty||busy||job.status==='ready'} onClick={render}>Render</button></div>
-   <p role="status">Status: {job.status==='ready'?'✓':busy?'…':'•'} {job.status} · Verification: {vlabel}</p>
-   {job.status==='ready'&&<p><a className="btn" href={exportUrl(jobId)} download>Download protected video</a><br/><small>Inspect the output before sharing. Automatic detection is limited.</small></p>}</aside>
-  <section className="panel tl" aria-label="Timeline"><h2>Timeline</h2>
-   <div className="rows"><div className="row"><span className="head">Video</span><i className="bar vid" style={{left:0,width:'100%'}}/></div>
-    {masks.map(m=><div className="row" key={m.mask_id}><span className="head">{m.category} {m.mask_id.slice(0,4)}</span><button className={`bar ${m.category}${m.mask_id===sel?' on':''}`} aria-label={`${m.category} mask ${sec(m.start_ms)} to ${sec(m.end_ms)}`} style={{left:`${m.start_ms/dur*100}%`,width:`${(m.end_ms-m.start_ms)/dur*100}%`}} onClick={()=>{setSel(m.mask_id);seek(m.start_ms)}}>◆{m.keyframes.length}</button></div>)}
-    <div className="row"><span className="head">Review</span>{job.review_intervals.map(r=><button key={r.interval_id} className="bar warn" aria-label={`${RS[r.reason]} ${sec(r.start_ms)}`} style={{left:`${r.start_ms/dur*100}%`,width:`${(r.end_ms-r.start_ms)/dur*100}%`}} onClick={()=>seek(r.start_ms)}>{resolved.has(r.interval_id)?'✓':'!'}</button>)}</div>
-    <div className="play" style={{left:`calc(90px + (100% - 90px) * ${t/dur})`}}/></div></section>
- </div>}
+import {Editor,decision,editMask,remaining,type Draft} from './reviewModel';
+import {evidenceLabels,jobSchema,type Box,type Detection,type Job,type Mask} from './contracts';
+type Drag={mode:'draw'|'move'|'resize';id:string;px:number;py:number;orig:Box;changed:boolean}|null;
+const sec=(ms:number)=>`${(ms/1000).toFixed(1)}s`;
+const labels:Record<Job['status'],string>={queued:'Queued',validating:'Validating video',analyzing:'Analyzing video',review_required:'Review required',rendering:'Rendering',verifying:'Verifying',verification_review:'Verification needs review',ready_for_confirmation:'Inspect output and confirm',ready:'Ready for download',failed:'Failed',cancelled:'Cancelled'};
+export default function Studio({jobId,onDirty=()=>{}}:{jobId:string;onDirty?:(v:boolean)=>void}){
+ const [,refresh]=useReducer(n=>n+1,0),editor=useRef<Editor|null>(null),mutation=useRef(false),epoch=useRef(0);
+ const [loadError,setLoadError]=useState(''),[msg,setMsg]=useState(''),[retry,setRetry]=useState(0),[saving,setSaving]=useState(false),[locked,setLocked]=useState(false),[cancelAsk,setCancelAsk]=useState(false);
+ const [sel,setSel]=useState<string|null>(null),[tool,setTool]=useState<'select'|'add'>('select'),[t,setT]=useState(0),[playing,setPlaying]=useState(false),[noVideo,setNoVideo]=useState(false),[size,setSize]=useState({cw:640,ch:360}),[notes,setNotes]=useState<Record<string,string>>({}),[filter,setFilter]=useState('all'),[preview,setPreview]=useState(false);
+ const stage=useRef<HTMLDivElement>(null),vref=useRef<HTMLVideoElement>(null),drag=useRef<Drag>(null),pollController=useRef<AbortController|null>(null),alive=useRef(true);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;onDirty(false);};},[onDirty]);
+ useEffect(()=>{const token=++epoch.current;let stop=false,timer:ReturnType<typeof setTimeout>;editor.current=null;setLocked(false);setLoadError('');setSel(null);setT(0);setNotes({});setNoVideo(false);refresh();
+ const poll=async()=>{if(stop)return;if(mutation.current){timer=setTimeout(()=>void poll(),1000);return;}const abort=new AbortController();pollController.current=abort;
+ try{const j=await api.job(jobId,abort.signal);if(stop||token!==epoch.current)return;if(Date.parse(j.expires_at)<=Date.now()){setLocked(true);setLoadError('This job has expired. Return to Upload to start again.');return;}if(mutation.current){timer=setTimeout(()=>void poll(),1000);return;}if(editor.current)editor.current.poll(j);else editor.current=new Editor(j);setLoadError('');refresh();if(!['ready','failed','cancelled'].includes(j.status))timer=setTimeout(()=>void poll(),1000);
+ }catch(e){if(stop||token!==epoch.current)return;if(mutation.current){timer=setTimeout(()=>void poll(),1000);return;}setLoadError(errText(e));if(expired(e))setLocked(true);}};
+ void poll();return()=>{stop=true;clearTimeout(timer);pollController.current?.abort();epoch.current++;};},[jobId,retry]);
+ const ed=editor.current,job=ed?.job,draft=ed?.draft,dirty=!!ed?.dirty;
+ useEffect(()=>{onDirty(dirty||saving);},[dirty,saving,onDirty]);
+ useEffect(()=>{const el=stage.current;if(!el)return;const observer=new ResizeObserver(()=>setSize({cw:el.clientWidth,ch:el.clientHeight}));observer.observe(el);return()=>observer.disconnect();},[!!job?.video]);
+ useEffect(()=>{const video=vref.current;if(!video)return;let callback=0,animation=0;if(video.requestVideoFrameCallback){const frame:VideoFrameRequestCallback=(_,meta)=>{setT(Math.round(meta.mediaTime*1000));callback=video.requestVideoFrameCallback(frame);};callback=video.requestVideoFrameCallback(frame);}else{const frame=()=>{if(!video.paused)setT(Math.round(video.currentTime*1000));animation=requestAnimationFrame(frame);};animation=requestAnimationFrame(frame);}return()=>{if(callback)video.cancelVideoFrameCallback(callback);cancelAnimationFrame(animation);};},[!!job?.video]);
+ const seek=useCallback((ms:number)=>{const duration=editor.current?.job.video?.duration_ms??1;const time=Math.min(duration-1,Math.max(0,Math.round(ms)));const video=vref.current;if(video&&Number.isFinite(video.duration))video.currentTime=time/1000;setT(time);},[]);
+ const change=(fn:(d:Draft)=>Draft,record=true)=>{const current=editor.current;if(!current||locked||current.conflict||current.job.status!=='review_required')return;try{const next=fn(structuredClone(current.draft));jobSchema.parse({...current.job,masks:next.masks});current.change(()=>next,record);setMsg('');refresh();}catch(e){setMsg(errText(e));}};
+ async function save(complete=false){const current=editor.current;if(!current||mutation.current||current.conflict||locked)return;let snap:ReturnType<Editor['snapshot']>;try{snap=current.snapshot(complete);}catch(e){setMsg(errText(e));return;}const token=epoch.current;mutation.current=true;setSaving(true);setMsg('Saving…');pollController.current?.abort();
+ try{const result=await api.save(jobId,snap.payload);if(!alive.current||token!==epoch.current)return;current.saved(snap,result.job);setMsg(current.dirty?'Saved snapshot. Newer edits are still unsaved.':complete?'Review marked complete by the server.':'Saved.');refresh();
+ }catch(e){if(!alive.current||token!==epoch.current)return;setMsg('Save failed: '+errText(e));if(e instanceof ApiFail&&e.code==='REVISION_CONFLICT'){try{current.conflict=await api.job(jobId);}catch{current.conflict=current.job;}refresh();}if(expired(e))setLocked(true);}finally{mutation.current=false;if(alive.current)setSaving(false);}}
+ async function cancel(){if(mutation.current)return;mutation.current=true;setSaving(true);try{await api.cancel(jobId);setLocked(true);epoch.current++;pollController.current?.abort();setMsg('Job cancelled by server. Private files are removed by its cleanup policy.');setCancelAsk(false);if(editor.current)editor.current=new Editor({...editor.current.job,status:'cancelled'});refresh();}catch(e){setMsg(errText(e));}finally{mutation.current=false;setSaving(false);}}
+ if(!job||!draft||!ed)return <div className="page"><div className="card"><p role={loadError?'alert':'status'} className={loadError?'err':''}>{loadError||'Loading job…'}</p>{!locked&&loadError&&<button onClick={()=>setRetry(n=>n+1)}>Retry loading</button>}</div></div>;
+ const V=job.video,st={vw:V?.width??1280,vh:V?.height??720,...size},dur=V?.duration_ms??1,editable=job.status==='review_required'&&!locked&&!ed.conflict;
+ const masks=draft.masks,cur=masks.find(m=>m.mask_id===sel)??null,curBox=cur?(boxAt(cur,t)??cur.keyframes[0]?.box??null):null;
+ const upd=(id:string,fn:(m:Mask)=>Mask,record=true)=>change(d=>editMask(d,id,fn),record);
+ const manual=(time=t):Mask=>{const start=Math.max(0,Math.min(dur-1,Math.round(time)));return{mask_id:crypto.randomUUID(),source_detection_id:null,track_id:null,category:null,proposed_category:null,style:'solid',strength:1,start_ms:start,end_ms:Math.min(dur,start+3000),keyframes:[{time_ms:start,box:{x:0,y:0,width:Math.min(200,st.vw),height:Math.min(80,st.vh)},source:'user'}],review_status:'edited'};};
+ const addNumeric=()=>{const m=manual();change(d=>({...d,masks:[...d.masks,m]}));setSel(m.mask_id);};
+ const remove=()=>{if(!cur)return;if(cur.source_detection_id){setMsg('Dismiss the linked detection with a reason to remove its mask.');return;}change(d=>({...d,masks:d.masks.filter(m=>m.mask_id!==cur.mask_id)}));setSel(null);};
+ const act=(d:Detection,action:'accepted'|'dismissed',category?:'PHONE'|'ADDRESS'|null)=>change(draft=>decision(job,draft,d.detection_id,action,category,notes[d.detection_id]??''));
+ const pt=(event:PointerEvent<SVGSVGElement>)=>{const r=event.currentTarget.getBoundingClientRect();return{x:event.clientX-r.left,y:event.clientY-r.top};};
+ const down=(event:PointerEvent<SVGSVGElement>)=>{if(!editable||!V)return;const p=pt(event),target=event.target as SVGElement,id=target.dataset.mask;
+ if(id){const m=masks.find(m=>m.mask_id===id),b=m&&boxAt(m,t);setSel(id);if(!b)return;drag.current={mode:target.dataset.handle?'resize':'move',id,px:p.x,py:p.y,orig:b,changed:false};event.currentTarget.setPointerCapture(event.pointerId);}
+ else if(tool==='add'){const m=manual();m.keyframes[0].box=toOriginal({x:p.x,y:p.y,width:1,height:1},st);change(d=>({...d,masks:[...d.masks,m]}));setSel(m.mask_id);drag.current={mode:'draw',id:m.mask_id,px:p.x,py:p.y,orig:m.keyframes[0].box,changed:true};event.currentTarget.setPointerCapture(event.pointerId);}else setSel(null);};
+ const move=(event:PointerEvent<SVGSVGElement>)=>{const d=drag.current;if(!d||!editable||!V)return;const p=pt(event),scale=fit(st).scale,dx=(p.x-d.px)/scale,dy=(p.y-d.py)/scale;let b:Box;
+ if(d.mode==='move')b=clipBox({...d.orig,x:d.orig.x+dx,y:d.orig.y+dy},V.width,V.height);else if(d.mode==='resize')b=clipBox({...d.orig,width:Math.max(1,d.orig.width+dx),height:Math.max(1,d.orig.height+dy)},V.width,V.height);else b=toOriginal({x:Math.min(p.x,d.px),y:Math.min(p.y,d.py),width:Math.max(1,Math.abs(p.x-d.px)),height:Math.max(1,Math.abs(p.y-d.py))},st);
+ upd(d.id,m=>setBoxAt(m,t,b),!d.changed);d.changed=true;};
+ const up=()=>{drag.current=null;if(tool==='add')setTool('select');};
+ const retime=(m:Mask,key:'start_ms'|'end_ms',value:number)=>{if(!Number.isInteger(value))return;const start=key==='start_ms'?value:m.start_ms,end=key==='end_ms'?value:m.end_ms;if(start<0||start>=end||end>dur){setMsg('Use integer times inside the video, with start before end.');return;}upd(m.mask_id,old=>{const keys=old.keyframes.filter(k=>k.time_ms>=start&&k.time_ms<end);if(!keys.length)keys.push({time_ms:start,box:boxAt(old,start)??old.keyframes[0].box,source:'user'});return{...old,start_ms:start,end_ms:end,keyframes:keys};});};
+ const frameTime=(index:number,value:number)=>{if(!cur)return;const copy=structuredClone(cur.keyframes);if(!Number.isInteger(value)||value<cur.start_ms||value>=cur.end_ms||copy.some((k,i)=>i!==index&&k.time_ms===value)){setMsg('Keyframe time must be unique and inside the mask interval.');return;}copy[index].time_ms=value;upd(cur.mask_id,m=>({...m,keyframes:copy.sort((a,b)=>a.time_ms-b.time_ms)}));};
+ const filterDetection=(d:Detection)=>filter==='all'?d.category!=='NON_SENSITIVE'||d.review_status==='unreviewed':filter==='unresolved'?!draft.decisions.some(r=>r.detection_id===d.detection_id):d.category===filter;
+ return <><div className="job-strip" role="status"><strong>{labels[job.status]}</strong> · Revision {job.revision} · {remaining(job,draft)} review items · {saving?'Saving…':dirty?'Unsaved changes':'Saved'}{V&&` · ${V.width}×${V.height} · ${sec(V.duration_ms)}`}</div>
+ {(loadError||msg)&&<div className="notice" role="status">{loadError||msg}{loadError&&!locked&&<button onClick={()=>setRetry(n=>n+1)}>Retry loading (discard draft)</button>}</div>}
+ {ed.conflict&&<section className="notice warning" role="alert"><h2>Revision conflict</h2><p>Your draft remains in memory. Explicitly discard it to reload the latest server revision; automatic merging is not supported.</p><button onClick={()=>{editor.current=new Editor(ed.conflict!);setMsg('Reloaded latest server version.');refresh();}}>Discard draft and reload latest</button></section>}
+ {locked&&<p className="notice err" role="alert">Job/session unavailable. Return to Upload to start again.</p>}
+ {cancelAsk&&<section className="dialog" role="alertdialog" aria-label="Cancel job"><p>Cancel this job and remove its private media?</p><button onClick={()=>void cancel()}>Confirm cancellation</button><button onClick={()=>setCancelAsk(false)}>Keep job</button></section>}
+ <div className="studio">
+ <aside className="panel" aria-label="Tools"><h2>Tools</h2><fieldset disabled={!editable}><button aria-pressed={tool==='select'} onClick={()=>setTool('select')}>Select / move</button><button aria-pressed={tool==='add'} onClick={()=>setTool('add')}>Add mask</button><button onClick={addNumeric}>Add mask at playhead</button><button disabled={!cur} onClick={remove}>Delete mask</button><p className="mu">Drag to move or resize. Numeric controls and keyframe actions are keyboard accessible.</p><button disabled={!ed.past.length||saving} onClick={()=>{ed.undo();refresh();}}>Undo</button><button disabled={!ed.future.length||saving} onClick={()=>{ed.redo();refresh();}}>Redo</button></fieldset><button disabled={locked||saving} onClick={()=>setCancelAsk(true)}>Cancel job</button></aside>
+ <main className="panel"><div className="stage" ref={stage}>
+ {V&&<video ref={vref} src={sourceUrl(jobId)} preload="metadata" playsInline onError={()=>setNoVideo(true)} onLoadedData={()=>setNoVideo(false)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onTimeUpdate={e=>setT(Math.min(dur-1,Math.round(e.currentTarget.currentTime*1000)))}/>}
+ <svg aria-label="Mask overlay" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{touchAction:'none',cursor:tool==='add'?'crosshair':'default'}}>
+ {job.detections.filter(d=>d.category==='UNCERTAIN'&&t>=d.start_ms&&t<d.end_ms&&!draft.decisions.some(r=>r.detection_id===d.detection_id&&r.decision==='dismissed')).map(d=>{const b=toDisplay(d.box,st);return<g key={d.detection_id}><rect {...b} className="unc"/><text x={b.x+4} y={Math.max(14,b.y-5)}>! UNCERTAIN</text></g>;})}
+ {masks.map(m=>{const b=boxAt(m,t);if(!b)return null;const d=toDisplay(b,st),on=m.mask_id===sel;return<g key={m.mask_id}><rect data-mask={m.mask_id} {...d} className={`mk ${m.category??'UNCERTAIN'}${on?' on':''}`} style={{fill:preview?'#000':'#0002'}}/><text x={d.x+4} y={Math.max(14,d.y-5)}>{m.category??'UNCERTAIN'} · {m.review_status}</text>{on&&<rect data-mask={m.mask_id} data-handle="1" x={d.x+d.width-6} y={d.y+d.height-6} width={12} height={12} className="hd"/>}</g>;})}
+ </svg>{(!V||noVideo)&&<p className="mu over">{V?'Source video unavailable. Check the server/session or choose a playable staged video.':'Video is still being validated.'}</p>}</div>
+ <div className="ctl"><button disabled={!V||noVideo} onClick={()=>{const v=vref.current;if(v)void(playing?Promise.resolve(v.pause()):v.play()).catch(()=>setMsg('This video cannot play in this browser.'));}}>{playing?'Pause':'Play'}</button><span className="tab">{sec(t)} / {sec(dur)}</span><input type="range" aria-label="Seek" min={0} max={dur-1} step={1} value={t} onChange={e=>seek(+e.target.value)}/></div>
+ <label><input type="checkbox" checked={preview} onChange={e=>setPreview(e.target.checked)}/> Solid coverage preview</label><p className="mu">Outlines show source regions. Coverage preview uses solid fill for every style; actual blur/pixelation and final protection require the backend render.</p>
+ <section aria-label="Analysis coverage"><h3>Analysis coverage</h3><p>With candidates: {job.analysis.completed_with_candidates} · Empty: {job.analysis.completed_empty} · Low quality: {job.analysis.low_quality} · Skipped: {job.analysis.skipped} · Failed: {job.analysis.failed} · Rules fallback: {job.analysis.rules_fallback} · Unscanned intervals: {job.analysis.unscanned_intervals}</p>{job.analysis.warnings.length>0&&<p className="warning">{job.analysis.warnings.join(', ')}</p>}<p className="mu">Empty or skipped scans are not proof that the video is clear.</p></section>
+ </main>
+ <aside className="panel" aria-label="Review"><h2>AI Detections</h2><label>Filter detections<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All review candidates</option><option value="PHONE">Phone</option><option value="ADDRESS">Address</option><option value="UNCERTAIN">Uncertain</option><option value="unresolved">Unresolved</option></select></label>
+ {!job.detections.length&&<p>No detections returned. Inspect the full video and coverage; add manual masks if needed.</p>}
+ <ul className="list">{job.detections.filter(filterDetection).map(d=>{const mask=masks.find(m=>m.source_detection_id===d.detection_id),review=draft.decisions.find(r=>r.detection_id===d.detection_id),status=review?.decision??mask?.review_status??d.review_status;return<li key={d.detection_id}><button className="item" onClick={()=>{seek(d.start_ms);setSel(mask?.mask_id??null);}}><b>{d.category}</b> {sec(d.start_ms)}–{sec(d.end_ms)} · Score {d.confidence.toFixed(2)} {d.text_preview}<br/><small>{d.evidence.map(e=>evidenceLabels[e.code]).join(', ')} · {status}</small></button><p className="mu">Score is not a calibrated probability.{d.category==='UNCERTAIN'&&` Suggested category: ${d.proposed_category??'none'}; classification remains unresolved.`}</p><fieldset disabled={!editable}><label>Dismissal reason (no personal details)<input maxLength={300} value={notes[d.detection_id]??''} onChange={e=>setNotes({...notes,[d.detection_id]:e.target.value})}/></label><span className="acts">{d.category==='UNCERTAIN'?<><button onClick={()=>act(d,'accepted',null)}>Keep uncertain mask</button><button onClick={()=>act(d,'accepted','PHONE')}>Mask as phone</button><button onClick={()=>act(d,'accepted','ADDRESS')}>Mask as address</button></>:<button onClick={()=>act(d,'accepted')}>Accept</button>}<button onClick={()=>act(d,'dismissed')}>Dismiss</button></span></fieldset></li>;})}</ul>
+ <h3>Review queue ({job.review_intervals.filter(r=>!draft.resolved.includes(r.interval_id)).length} open)</h3><ul className="list">{job.review_intervals.map(r=>{const ok=draft.resolved.includes(r.interval_id);return<li key={r.interval_id}><button className="item" onClick={()=>seek(r.start_ms)}>{ok?'✓':'!'} {r.reason.replaceAll('_',' ')} {sec(r.start_ms)}–{sec(r.end_ms)} · {ok?'resolved':'needs action'}</button><button disabled={!editable} onClick={()=>change(d=>({...d,resolved:ok?d.resolved.filter(id=>id!==r.interval_id):[...d.resolved,r.interval_id]}))}>{ok?'Reopen interval':'I checked this'}</button></li>;})}</ul>
+ {masks.length>0&&<label>Selected region<select value={sel??''} onChange={e=>setSel(e.target.value||null)}><option value="">No selection</option>{masks.map((m,i)=><option key={m.mask_id} value={m.mask_id}>Mask {i+1} · {m.category??'UNCERTAIN'}</option>)}</select></label>}
+ {cur&&curBox&&<fieldset disabled={!editable}><legend>Selected mask</legend>{(['x','y','width','height'] as const).map(k=><label key={k}>{k}<input type="number" step={1} value={curBox[k]} onChange={e=>{const value=Number(e.target.value);if(Number.isFinite(value))upd(cur.mask_id,m=>setBoxAt(m,t,clipBox({...curBox,[k]:value},st.vw,st.vh)));}}/></label>)}<label>start ms<input type="number" step={1} value={cur.start_ms} onChange={e=>retime(cur,'start_ms',+e.target.value)}/></label><label>end ms<input type="number" step={1} value={cur.end_ms} onChange={e=>retime(cur,'end_ms',+e.target.value)}/></label><label>style<select value={cur.style} onChange={e=>upd(cur.mask_id,m=>({...m,style:e.target.value as Mask['style'],strength:e.target.value==='solid'?1:m.strength}))}><option value="solid">Solid</option><option value="blur">Blur</option><option value="pixelate">Pixelate</option></select></label><label>strength (1–10)<input type="number" min={1} max={10} step={1} disabled={cur.style==='solid'} value={cur.strength} onChange={e=>upd(cur.mask_id,m=>({...m,strength:+e.target.value}))}/></label><label>type<select value={cur.category??''} onChange={e=>upd(cur.mask_id,m=>({...m,category:(e.target.value||null) as Mask['category'],proposed_category:(e.target.value||null) as Mask['category']}))}><option value="">UNCERTAIN / unresolved</option><option>PHONE</option><option>ADDRESS</option></select></label>
+ <h3>Keyframes</h3><button onClick={()=>{const time=Math.max(cur.start_ms,Math.min(cur.end_ms-1,t));if(cur.keyframes.some(k=>k.time_ms===time)){setMsg('A keyframe already exists at this time.');return;}upd(cur.mask_id,m=>({...m,keyframes:[...m.keyframes,{time_ms:time,box:curBox,source:'user' as const}].sort((a,b)=>a.time_ms-b.time_ms)}));}}>Add keyframe at playhead</button>
+ {cur.keyframes.map((k,i)=><div className="keyframe" key={k.time_ms}><button onClick={()=>seek(k.time_ms)}>Seek keyframe {i+1}</button><label>Keyframe {i+1} time (ms)<input type="number" step={1} value={k.time_ms} onChange={e=>frameTime(i,+e.target.value)}/></label><button disabled={cur.keyframes.length===1} onClick={()=>upd(cur.mask_id,m=>({...m,keyframes:m.keyframes.filter((_,index)=>index!==i)}))}>Remove keyframe {i+1}</button></div>)}<p className="mu">Solid is the default. Blur and pixelation are less robust. Keyframes interpolate within the mask interval; known tracking gaps still require review.</p></fieldset>}
+ <div className="acts"><button disabled={!dirty||saving||!editable} onClick={()=>void save(false)}>{saving?'Saving…':dirty?'Save (unsaved changes)':'Saved'}</button><button disabled={dirty||remaining(job,draft)>0||saving||!editable} onClick={()=>void save(true)}>Mark review complete</button><button className="pri" disabled>Render — next integration stage</button></div>
+ <p role="status">Status: {job.status} · Verification: {job.verification.status.replaceAll('_',' ')}</p>
+ </aside>
+ <section className="panel tl" aria-label="Timeline"><h2>Timeline</h2><div className="rows"><div className="row"><span className="head">Video</span><i className="bar vid" style={{left:0,width:'100%'}}/></div>
+ {masks.map(m=><div className="row" key={m.mask_id}><span className="head">{m.category??'UNCERTAIN'} {m.mask_id.slice(0,4)}</span><button className={`bar ${m.category??'warn'}${m.mask_id===sel?' on':''}`} aria-label={`${m.category??'Uncertain'} mask ${sec(m.start_ms)} to ${sec(m.end_ms)}`} style={{left:`${m.start_ms/dur*100}%`,width:`${(m.end_ms-m.start_ms)/dur*100}%`}} onClick={()=>{setSel(m.mask_id);seek(m.start_ms);}}>◆{m.keyframes.length}</button></div>)}
+ <div className="row"><span className="head">Review</span>{job.review_intervals.map(r=><button key={r.interval_id} className="bar warn" aria-label={`${r.reason} ${sec(r.start_ms)}`} style={{left:`${r.start_ms/dur*100}%`,width:`${(r.end_ms-r.start_ms)/dur*100}%`}} onClick={()=>seek(r.start_ms)}>{draft.resolved.includes(r.interval_id)?'✓':'!'}</button>)}</div><div className="play" style={{left:`calc(90px + (100% - 90px) * ${t/dur})`}}/></div></section>
+ </div></>;
+}

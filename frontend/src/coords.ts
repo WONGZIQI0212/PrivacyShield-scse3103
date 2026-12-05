@@ -17,7 +17,7 @@ export function boxAt(m:Mask,t:number):Box|null{
 }
 /** edit the box at time t: stationary masks change their only keyframe, moving masks get/replace a keyframe at t */
 export function setBoxAt(m:Mask,t:number,box:Box):Mask{
- if(m.keyframes.length<=1)return{...m,keyframes:[{time_ms:m.keyframes[0]?.time_ms??m.start_ms,box}],review_status:'edited'};
+  if(m.keyframes.length<=1)return{...m,keyframes:[{time_ms:m.keyframes[0]?.time_ms??m.start_ms,box,source:'user'}],review_status:'edited'};
  const T=Math.min(Math.max(t,m.start_ms),m.end_ms-1);
- return{...m,review_status:'edited',keyframes:[...m.keyframes.filter(k=>k.time_ms!==T),{time_ms:T,box}].sort((a,b)=>a.time_ms-b.time_ms)};
+  return{...m,review_status:'edited',keyframes:[...m.keyframes.filter(k=>k.time_ms!==T),{time_ms:T,box,source:'user' as const}].sort((a,b)=>a.time_ms-b.time_ms)};
 }

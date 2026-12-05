@@ -1,59 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
-
-const id = '10000000-0000-4000-8000-000000000001';
-const detectionId = '20000000-0000-4000-8000-000000000001';
-const box = { x: 200, y: 200, width: 200, height: 60 };
-function canonicalJob() {
-  return {
-    schema_version: 3, job_id: id, status: 'review_required', progress: 1, revision: 1, review_complete: false, user_confirmed: false,
-    video: { width: 1280, height: 720, duration_ms: 10000, fps_nominal: 30, variable_frame_rate: false, has_audio: false,
-      audio_preservation: 'not_present', container: 'mp4', video_codec: 'h264', rotation_applied: true },
-    detections: [{ detection_id: detectionId, track_id: null, category: 'PHONE', proposed_category: 'PHONE', confidence: 0.8,
-      method: 'hybrid', box, start_ms: 1000, end_ms: 7000, evidence: [{ code: 'CUE_PHONE_EN', strength: 'strong', polarity: 'positive', detail: 'phone_label' }],
-      review_status: 'unreviewed', text_preview: null, needs_review: true }],
-    masks: [{ mask_id: '30000000-0000-4000-8000-000000000001', source_detection_id: detectionId, track_id: null,
-      category: 'PHONE', proposed_category: 'PHONE', style: 'solid', strength: 1, start_ms: 1000, end_ms: 7000,
-      keyframes: [{ time_ms: 1000, box, source: 'detected' }], review_status: 'unreviewed' }],
-    tracks: [], review_intervals: [], capture_events: [],
-    analysis: { completed_with_candidates: 1, completed_empty: 0, low_quality: 0, skipped: 0, failed: 0, rules_fallback: 0,
-      unscanned_intervals: 0, methods_used: ['hybrid'], engines_used: ['rapidocr'], warnings: [] },
-    verification: { status: 'not_run', checked_frame_count: 0, checked_interval_count: 0, issues: [], method_versions: {},
-      started_at: null, finished_at: null, limitations: [] },
-    error: null, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 86400000).toISOString(),
-  };
-}
-
-async function serve(page: Page, incompatible = false) {
-  const requests: Record<string, unknown>[] = [];
-  await page.route('**/api/v1/**', async route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path.endsWith('/session')) return route.fulfill({ json: { session_ready: true } });
-    if (path === '/api/v1/jobs') return route.fulfill({ status: 201, json: { job_id: id, status: 'queued' } });
-    if (path.endsWith('/source')) return route.fulfill({ status: 404 });
-    if (path.endsWith('/review')) {
-      requests.push(route.request().postDataJSON());
-      return route.fulfill({ status: 422, json: { error: { code: 'INVALID_MASK', message: 'Contract v3 requires detection_reviews.', retryable: false, request_id: crypto.randomUUID() } } });
-    }
-    return route.fulfill({ json: { ...canonicalJob(), schema_version: incompatible ? 99 : 3 } });
-  });
-  await page.goto('/');
-  await page.locator('input[type=file]').setInputFiles({ name: 'staged.mp4', mimeType: 'video/mp4', buffer: Buffer.from('API adapter test only; not a real video') });
-  await page.getByRole('button', { name: 'Start analysis' }).click();
-  await expect(page.getByRole('heading', { name: 'AI Detections' })).toBeVisible();
-  return requests;
-}
-
-test('observation: real HTTP review adapter omits mandatory v3 detection decisions', async ({ page }) => {
-  const requests = await serve(page);
-  await page.getByRole('button', { name: 'Accept', exact: true }).click();
-  await page.getByRole('button', { name: 'Save (unsaved changes)', exact: true }).click();
-  await expect.poll(() => requests.length).toBe(1);
-  expect(requests[0]).not.toHaveProperty('detection_reviews');
-  await expect(page.getByRole('status').filter({ hasText: 'Contract v3 requires detection_reviews' })).toBeVisible();
-});
-
-test('observation: incompatible schema versions are not rejected at the HTTP boundary', async ({ page }) => {
-  await serve(page, true);
-  await expect(page.getByRole('heading', { name: 'AI Detections' })).toBeVisible();
-  await expect(page.getByText('CONTRACT_VERSION_MISMATCH')).toHaveCount(0);
-});
+import {expect,test} from '@playwright/test';
+import {backend,sampleId} from './helpers';
+test('unknown schema is rejected before opening review',async({page})=>{const state=await backend(page);state.incompatible=true;await page.goto(`/jobs/${sampleId}/review`);await expect(page.getByText(/Response does not match contract v3/)).toBeVisible();await expect(page.getByRole('heading',{name:'AI Detections'})).toHaveCount(0);});
+test('review submits explicit v3 decisions and keeps uncertain masks nullable',async({page})=>{const state=await backend(page);await page.goto(`/jobs/${sampleId}/review`);await page.getByRole('button',{name:'Accept',exact:true}).click();await page.getByRole('button',{name:'Keep uncertain mask'}).click();await page.getByRole('button',{name:'I checked this'}).click();await page.getByRole('button',{name:'Save (unsaved changes)',exact:true}).click();await expect.poll(()=>state.saves.length).toBe(1);expect(state.saves[0].detection_reviews).toHaveLength(2);expect(state.saves[0].masks[1].category).toBeNull();await expect(page.getByRole('button',{name:'Mark review complete'})).toBeEnabled();await page.getByRole('button',{name:'Mark review complete'}).click();await expect.poll(()=>state.saves.length).toBe(2);expect(state.saves[1].review_complete).toBe(true);});
+test('revision conflict preserves draft until explicit discard',async({page})=>{const state=await backend(page);state.conflict=true;await page.goto(`/jobs/${sampleId}/review`);await page.getByRole('button',{name:'Add mask at playhead'}).click();await page.getByRole('button',{name:'Save (unsaved changes)',exact:true}).click();await expect(page.getByRole('heading',{name:'Revision conflict'})).toBeVisible();await expect(page.getByRole('option',{name:/Mask 3/})).toBeAttached();await page.getByRole('button',{name:'Discard draft and reload latest'}).click();await expect(page.getByRole('option',{name:/Mask 3/})).toHaveCount(0);});
+test('edits during saving survive the response and use the returned revision',async({page})=>{const state=await backend(page);let release!:()=>void;state.saveGate=new Promise<void>(resolve=>{release=resolve;});await page.goto(`/jobs/${sampleId}/review`);await page.getByRole('button',{name:'Add mask at playhead'}).click();await page.getByRole('button',{name:'Save (unsaved changes)',exact:true}).click();await expect.poll(()=>state.saves.length).toBe(1);await page.getByRole('button',{name:'Add mask at playhead'}).click();release();await expect(page.getByRole('option',{name:/Mask 4/})).toBeAttached();await expect(page.getByRole('button',{name:'Save (unsaved changes)',exact:true})).toBeEnabled();await page.waitForTimeout(1100);await expect(page.getByRole('option',{name:/Mask 4/})).toBeAttached();});
+test('unsaved navigation is guarded, including a return to upload',async({page})=>{await backend(page);await page.goto(`/jobs/${sampleId}/review`);await page.getByRole('button',{name:'Add mask at playhead'}).click();await page.getByRole('button',{name:'Upload',exact:true}).click();await expect(page.getByRole('alertdialog',{name:'Unsaved work'})).toBeVisible();await page.getByRole('button',{name:'Keep working'}).click();await expect(page).toHaveURL(/review$/);});
+test('invalid upload is rejected before a job can be created',async({page})=>{await backend(page);await page.goto('/');await page.locator('input[type=file]').setInputFiles({name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('x')});await expect(page.getByRole('alert')).toContainText('Choose MP4 or WebM');await expect(page.getByRole('button',{name:'Start analysis'})).toBeDisabled();});
