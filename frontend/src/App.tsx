@@ -21,7 +21,7 @@ export default function App(){
  <div id="workspace">
  {p==='upload'&&<Upload onDirty={onDirty} onReady={id=>{setLastId(id);onDirty(false);navigate(`/jobs/${id}/review`);}}/>}
  {p==='studio'&&current&&<Studio key={current} jobId={current} onDirty={onDirty}/>}
- {p==='live'&&<Live onUpload={()=>navigate('/')}/>}
+ {p==='live'&&<Live onUpload={()=>navigate('/')} onDirty={onDirty} onReady={id=>{setLastId(id);onDirty(false);navigate(`/jobs/${id}/review`);}}/>}
  {p==='report'&&current&&<ReportPage jobId={current}/>}
  {p==='lab'&&<div className="page"><div className="card"><h1>Evaluation Lab</h1><p>Measured artifact presentation is being connected in the next implementation stage.</p></div></div>}
  </div><footer>Detection can miss text. Review the video and rendered output before sharing. Malaysian phone numbers and personal addresses only.</footer></>;
