@@ -66,8 +66,7 @@ Windows, Node 25.9.0, isolated installed Google Chrome; 5 December 2026:
   identity, review snapshots/conflicts, uncertainty, live sequences/timeouts,
   reconnects, recording offsets/freeze and export gating.
 - `npm run test:browser`: **25 passed** across mock, API compatibility and
-  production-PWA projects. The last recording-list display change was additionally
-  checked with all **5 camera tests passing**.
+  production-PWA projects on the curated main integration.
 - Browser coverage includes incompatible schema, explicit review payloads, save
   races/conflicts, guarded navigation, invalid file, keyboard mask/keyframe edits,
   verification failure/resolution/preview/confirmation, canonical report, camera
@@ -81,8 +80,13 @@ Windows, Node 25.9.0, isolated installed Google Chrome; 5 December 2026:
 - `npm audit`: zero known vulnerabilities at the time checked. Dependencies are
   locked; React remains 18.3.1 and Vite is 7.3.8. No private media is committed.
 
-Camera lifecycle cases launch fresh Chrome processes to isolate the Windows
-synthetic device; an earlier shared-process run exposed device disappearance.
+Camera cases launch fresh Chrome processes to isolate the Windows synthetic
+device, and wait for actual encoded chunks before stopping. The rendered-preview
+test uses a checked-in synthetic VP8/WebM fixture, generated and decoded with
+`frontend/scripts/generate-preview-fixture.mjs`; it has no camera startup dependency.
+Earlier runs exposed disappearing devices and empty/undecodable generated clips;
+confirmation/export stayed blocked. The complete suite was rerun after correcting
+the test fixtures.
 Camera/browser tests use synthetic streams and intercepted REST/WebSocket
 responses. They exercise the actual client and browser MediaRecorder, not P1
 inference, P3 rendering or a physical phone. Expected refused health connections
