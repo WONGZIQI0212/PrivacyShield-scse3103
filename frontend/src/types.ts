@@ -1,0 +1,15 @@
+export type Category='PHONE'|'ADDRESS'|'NON_SENSITIVE'|'UNCERTAIN';
+export type MaskStyle='solid'|'blur'|'pixelate';
+export type JobStatus='queued'|'validating'|'detecting'|'review_required'|'rendering'|'verifying'|'ready'|'failed'|'cancelled';
+export type VerificationStatus='not_run'|'passed'|'needs_review'|'failed';
+export type ReviewStatus='unreviewed'|'accepted'|'edited'|'dismissed';
+export interface Box{x:number;y:number;width:number;height:number}
+export interface Evidence{code:string;detail:string;weight?:number}
+export interface Detection{detection_id:string;track_id:string|null;category:Category;confidence:number;box:Box;start_ms:number;end_ms:number;review_status:ReviewStatus;evidence:Evidence[];text_preview:string|null}
+export interface MaskKeyframe{time_ms:number;box:Box}
+export interface Mask{mask_id:string;source_detection_id:string|null;category:'PHONE'|'ADDRESS';style:MaskStyle;start_ms:number;end_ms:number;keyframes:MaskKeyframe[];review_status:ReviewStatus}
+export interface ReviewInterval{interval_id:string;start_ms:number;end_ms:number;reason:'low_ocr_confidence'|'tracking_gap'|'uncertain_classification'|'verification_candidate';detection_id:string|null;resolved:boolean}
+export interface VideoMeta{width:number;height:number;duration_ms:number;fps:number;has_audio:boolean;rotation_applied:boolean}
+export interface ApiError{code:string;message:string;retryable:boolean;request_id:string}
+export interface Job{job_id:string;status:JobStatus;progress:number;revision:number;review_complete:boolean;video:VideoMeta|null;detections:Detection[];masks:Mask[];review_intervals:ReviewInterval[];verification_status:VerificationStatus;error:ApiError|null}
+export interface Report{job_id:string;generated_at:string;video_duration_ms:number;counts:{phone:number;address:number;reviewed_masks:number;unresolved_intervals:number};verification:{status:VerificationStatus;residual_candidates:number;method:string;limitations:string[]};methods:Record<string,string>;performance:Record<string,number>;human_review_complete:boolean}
