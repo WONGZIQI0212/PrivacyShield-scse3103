@@ -5,6 +5,7 @@ import Studio from './Studio';
 import Live from './Live';
 import type {Report} from './types';
 import {usePwa} from './pwa';
+import Lab from './Lab';
 import {RequestError} from './http';
 export default function App(){
  const location=useLocation(),navigate=useNavigate(),match=location.pathname.match(/^\/jobs\/([^/]+)\/(review|verification|report)$/);
@@ -24,7 +25,7 @@ export default function App(){
  {p==='studio'&&current&&<Studio key={current} jobId={current} onDirty={onDirty}/>}
  {p==='live'&&<Live onUpload={()=>navigate('/')} onDirty={onDirty} onReady={id=>{setLastId(id);onDirty(false);navigate(`/jobs/${id}/review`);}}/>}
  {p==='report'&&current&&<ReportPage jobId={current}/>}
- {p==='lab'&&<div className="page"><div className="card"><h1>Evaluation Lab</h1><p>Measured artifact presentation is being connected in the next implementation stage.</p></div></div>}
+ {p==='lab'&&<Lab/>}
  </div><footer>Detection can miss text. Review the video and rendered output before sharing. Malaysian phone numbers and personal addresses only.</footer></>;
 }
 function Upload({onReady,onDirty}:{onReady:(id:string)=>void;onDirty:(v:boolean)=>void}){
