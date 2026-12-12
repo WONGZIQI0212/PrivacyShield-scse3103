@@ -6,6 +6,7 @@ import Live from "./Live";
 import type { Report } from "./types";
 import { usePwa } from "./pwa";
 import Lab from "./Lab";
+import { WorkflowSteps } from "./WorkflowSteps";
 export default function App() {
   const location = useLocation(),
     navigate = useNavigate(),
@@ -304,6 +305,7 @@ function Upload({
   };
   return (
     <div className="page">
+      <WorkflowSteps active={busy && phase !== "Uploading" ? 1 : 0} />
       <div className="card">
         <h1>Protect personal details in your videos</h1>
         <p>
