@@ -1,0 +1,1466 @@
+{
+  "components": {
+    "schemas": {
+      "Analysis": {
+        "additionalProperties": false,
+        "properties": {
+          "completed_empty": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Completed Empty",
+            "type": "integer"
+          },
+          "completed_with_candidates": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Completed With Candidates",
+            "type": "integer"
+          },
+          "engines_used": {
+            "default": [],
+            "items": {
+              "enum": [
+                "easyocr",
+                "rapidocr"
+              ],
+              "type": "string"
+            },
+            "title": "Engines Used",
+            "type": "array"
+          },
+          "failed": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "low_quality": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Low Quality",
+            "type": "integer"
+          },
+          "methods_used": {
+            "default": [],
+            "items": {
+              "enum": [
+                "format_only",
+                "rules",
+                "ml_only",
+                "hybrid"
+              ],
+              "type": "string"
+            },
+            "title": "Methods Used",
+            "type": "array"
+          },
+          "rules_fallback": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Rules Fallback",
+            "type": "integer"
+          },
+          "skipped": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "unscanned_intervals": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Unscanned Intervals",
+            "type": "integer"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "title": "Analysis",
+        "type": "object"
+      },
+      "Box": {
+        "additionalProperties": false,
+        "properties": {
+          "height": {
+            "exclusiveMinimum": 0.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "width": {
+            "exclusiveMinimum": 0.0,
+            "title": "Width",
+            "type": "integer"
+          },
+          "x": {
+            "minimum": 0.0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "title": "Box",
+        "type": "object"
+      },
+      "CaptureEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "PHONE",
+              "ADDRESS",
+              "UNCERTAIN"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "event_id": {
+            "format": "uuid4",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "frame_seq": {
+            "minimum": 0.0,
+            "title": "Frame Seq",
+            "type": "integer"
+          },
+          "proposed_category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PHONE",
+                  "ADDRESS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Category"
+          },
+          "recording_time_ms": {
+            "minimum": 0.0,
+            "title": "Recording Time Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "category",
+          "proposed_category",
+          "recording_time_ms",
+          "frame_seq",
+          "confidence"
+        ],
+        "title": "CaptureEvent",
+        "type": "object"
+      },
+      "Created": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid4",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "status": {
+            "const": "queued",
+            "default": "queued",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "Created",
+        "type": "object"
+      },
+      "Decision": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "accepted",
+              "edited",
+              "dismissed"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "detection_id": {
+            "format": "uuid4",
+            "title": "Detection Id",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "resolved_category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PHONE",
+                  "ADDRESS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Category"
+          }
+        },
+        "required": [
+          "detection_id",
+          "decision"
+        ],
+        "title": "Decision",
+        "type": "object"
+      },
+      "Detection": {
+        "additionalProperties": false,
+        "properties": {
+          "box": {
+            "$ref": "#/components/schemas/Box"
+          },
+          "category": {
+            "enum": [
+              "PHONE",
+              "ADDRESS",
+              "UNCERTAIN"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "detection_id": {
+            "format": "uuid4",
+            "title": "Detection Id",
+            "type": "string"
+          },
+          "end_ms": {
+            "exclusiveMinimum": 0.0,
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "method": {
+            "enum": [
+              "format_only",
+              "rules",
+              "ml_only",
+              "hybrid"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "needs_review": {
+            "default": true,
+            "title": "Needs Review",
+            "type": "boolean"
+          },
+          "proposed_category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PHONE",
+                  "ADDRESS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Category"
+          },
+          "review_status": {
+            "default": "unreviewed",
+            "enum": [
+              "unreviewed",
+              "accepted",
+              "edited",
+              "dismissed"
+            ],
+            "title": "Review Status",
+            "type": "string"
+          },
+          "start_ms": {
+            "minimum": 0.0,
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "text_preview": {
+            "title": "Text Preview",
+            "type": "null"
+          },
+          "track_id": {
+            "anyOf": [
+              {
+                "format": "uuid4",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          }
+        },
+        "required": [
+          "category",
+          "proposed_category",
+          "confidence",
+          "box",
+          "evidence",
+          "detection_id",
+          "method",
+          "start_ms",
+          "end_ms"
+        ],
+        "title": "Detection",
+        "type": "object"
+      },
+      "Error": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid4",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "retryable": {
+            "default": false,
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Error",
+        "type": "object"
+      },
+      "Evidence": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "PHONE_FORMAT_MY",
+              "ADDRESS_COMPONENT_MY",
+              "CUE_PHONE_EN",
+              "CUE_TELEFON_MS",
+              "CUE_ADDRESS_EN",
+              "CUE_ALAMAT_MS",
+              "NEGATIVE_PRICE",
+              "NEGATIVE_DATE",
+              "NEGATIVE_ORDER_ID",
+              "NEGATIVE_INVOICE",
+              "NEGATIVE_REFERENCE",
+              "PUBLIC_LOCATION",
+              "SPATIAL_LABEL_VALUE",
+              "MULTILINE_ADDRESS",
+              "OCR_LOW_CONFIDENCE",
+              "RULE_ML_AGREEMENT",
+              "RULE_ML_CONFLICT",
+              "ML_SUPPORT",
+              "TRACK_PROPAGATED",
+              "TRACK_GAP",
+              "USER_ADDED"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "polarity": {
+            "enum": [
+              "positive",
+              "negative",
+              "uncertainty"
+            ],
+            "title": "Polarity",
+            "type": "string"
+          },
+          "strength": {
+            "enum": [
+              "strong",
+              "moderate",
+              "weak"
+            ],
+            "title": "Strength",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "strength",
+          "polarity",
+          "detail"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
+      "Failure": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "Failure",
+        "type": "object"
+      },
+      "Health": {
+        "additionalProperties": false,
+        "properties": {
+          "contract_version": {
+            "const": 3,
+            "default": 3,
+            "title": "Contract Version",
+            "type": "integer"
+          },
+          "easyocr_ready": {
+            "title": "Easyocr Ready",
+            "type": "boolean"
+          },
+          "ffmpeg_ready": {
+            "title": "Ffmpeg Ready",
+            "type": "boolean"
+          },
+          "ml_ready": {
+            "title": "Ml Ready",
+            "type": "boolean"
+          },
+          "rapidocr_ready": {
+            "title": "Rapidocr Ready",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "degraded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "easyocr_ready",
+          "rapidocr_ready",
+          "ml_ready",
+          "ffmpeg_ready"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "Interval": {
+        "additionalProperties": false,
+        "properties": {
+          "end_ms": {
+            "exclusiveMinimum": 0.0,
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "interval_id": {
+            "format": "uuid4",
+            "title": "Interval Id",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "low_ocr_confidence",
+              "tracking_gap",
+              "uncertain_classification",
+              "verification_candidate",
+              "unscanned_interval",
+              "scan_failure"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "related_detection_id": {
+            "anyOf": [
+              {
+                "format": "uuid4",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Related Detection Id"
+          },
+          "resolved": {
+            "default": false,
+            "title": "Resolved",
+            "type": "boolean"
+          },
+          "start_ms": {
+            "minimum": 0.0,
+            "title": "Start Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_ms",
+          "end_ms",
+          "reason"
+        ],
+        "title": "Interval",
+        "type": "object"
+      },
+      "Job": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis": {
+            "$ref": "#/components/schemas/Analysis"
+          },
+          "capture_events": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CaptureEvent"
+            },
+            "title": "Capture Events",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detections": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Detection"
+            },
+            "title": "Detections",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Error"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid4",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "masks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Mask"
+            },
+            "title": "Masks",
+            "type": "array"
+          },
+          "progress": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Progress",
+            "type": "number"
+          },
+          "review_complete": {
+            "default": false,
+            "title": "Review Complete",
+            "type": "boolean"
+          },
+          "review_intervals": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Interval"
+            },
+            "title": "Review Intervals",
+            "type": "array"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": 3,
+            "default": 3,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "status": {
+            "default": "queued",
+            "enum": [
+              "queued",
+              "validating",
+              "analyzing",
+              "review_required",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tracks": {
+            "items": {},
+            "maxItems": 0,
+            "title": "Tracks",
+            "type": "array"
+          },
+          "user_confirmed": {
+            "const": false,
+            "default": false,
+            "title": "User Confirmed",
+            "type": "boolean"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/Verification"
+          },
+          "video": {
+            "$ref": "#/components/schemas/Video"
+          }
+        },
+        "required": [
+          "job_id",
+          "video",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "Job",
+        "type": "object"
+      },
+      "Keyframe": {
+        "additionalProperties": false,
+        "properties": {
+          "box": {
+            "$ref": "#/components/schemas/Box"
+          },
+          "source": {
+            "enum": [
+              "detected",
+              "tracked",
+              "user"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "time_ms": {
+            "minimum": 0.0,
+            "title": "Time Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "time_ms",
+          "box",
+          "source"
+        ],
+        "title": "Keyframe",
+        "type": "object"
+      },
+      "Mask": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PHONE",
+                  "ADDRESS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "end_ms": {
+            "exclusiveMinimum": 0.0,
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "keyframes": {
+            "items": {
+              "$ref": "#/components/schemas/Keyframe"
+            },
+            "maxItems": 3600,
+            "minItems": 1,
+            "title": "Keyframes",
+            "type": "array"
+          },
+          "mask_id": {
+            "format": "uuid4",
+            "title": "Mask Id",
+            "type": "string"
+          },
+          "proposed_category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PHONE",
+                  "ADDRESS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Category"
+          },
+          "review_status": {
+            "enum": [
+              "unreviewed",
+              "accepted",
+              "edited"
+            ],
+            "title": "Review Status",
+            "type": "string"
+          },
+          "source_detection_id": {
+            "anyOf": [
+              {
+                "format": "uuid4",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Detection Id"
+          },
+          "start_ms": {
+            "minimum": 0.0,
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "strength": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Strength",
+            "type": "integer"
+          },
+          "style": {
+            "enum": [
+              "solid",
+              "blur",
+              "pixelate"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "track_id": {
+            "anyOf": [
+              {
+                "format": "uuid4",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          }
+        },
+        "required": [
+          "mask_id",
+          "source_detection_id",
+          "track_id",
+          "category",
+          "proposed_category",
+          "style",
+          "start_ms",
+          "end_ms",
+          "keyframes",
+          "review_status",
+          "strength"
+        ],
+        "title": "Mask",
+        "type": "object"
+      },
+      "Review": {
+        "additionalProperties": false,
+        "properties": {
+          "detection_reviews": {
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "title": "Detection Reviews",
+            "type": "array"
+          },
+          "masks": {
+            "items": {
+              "$ref": "#/components/schemas/Mask"
+            },
+            "title": "Masks",
+            "type": "array"
+          },
+          "resolved_interval_ids": {
+            "items": {
+              "format": "uuid4",
+              "type": "string"
+            },
+            "title": "Resolved Interval Ids",
+            "type": "array"
+          },
+          "review_complete": {
+            "title": "Review Complete",
+            "type": "boolean"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "detection_reviews",
+          "masks",
+          "resolved_interval_ids",
+          "review_complete"
+        ],
+        "title": "Review",
+        "type": "object"
+      },
+      "Saved": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/Job"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "job"
+        ],
+        "title": "Saved",
+        "type": "object"
+      },
+      "Session": {
+        "additionalProperties": false,
+        "properties": {
+          "session_ready": {
+            "const": true,
+            "default": true,
+            "title": "Session Ready",
+            "type": "boolean"
+          }
+        },
+        "title": "Session",
+        "type": "object"
+      },
+      "Verification": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_frame_count": {
+            "const": 0,
+            "default": 0,
+            "title": "Checked Frame Count",
+            "type": "integer"
+          },
+          "checked_interval_count": {
+            "const": 0,
+            "default": 0,
+            "title": "Checked Interval Count",
+            "type": "integer"
+          },
+          "finished_at": {
+            "title": "Finished At",
+            "type": "null"
+          },
+          "issues": {
+            "items": {},
+            "maxItems": 0,
+            "title": "Issues",
+            "type": "array"
+          },
+          "limitations": {
+            "default": [
+              "Design preview only. No protected output has been generated."
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "method_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Method Versions",
+            "type": "object"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "null"
+          },
+          "status": {
+            "const": "not_run",
+            "default": "not_run",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "Verification",
+        "type": "object"
+      },
+      "Video": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_preservation": {
+            "enum": [
+              "pending",
+              "not_present",
+              "preserved",
+              "unsupported"
+            ],
+            "title": "Audio Preservation",
+            "type": "string"
+          },
+          "container": {
+            "enum": [
+              "mp4",
+              "webm"
+            ],
+            "title": "Container",
+            "type": "string"
+          },
+          "duration_ms": {
+            "exclusiveMinimum": 0.0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "fps_nominal": {
+            "exclusiveMinimum": 0.0,
+            "title": "Fps Nominal",
+            "type": "number"
+          },
+          "has_audio": {
+            "title": "Has Audio",
+            "type": "boolean"
+          },
+          "height": {
+            "exclusiveMinimum": 0.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "rotation_applied": {
+            "title": "Rotation Applied",
+            "type": "boolean"
+          },
+          "variable_frame_rate": {
+            "title": "Variable Frame Rate",
+            "type": "boolean"
+          },
+          "video_codec": {
+            "title": "Video Codec",
+            "type": "string"
+          },
+          "width": {
+            "exclusiveMinimum": 0.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "duration_ms",
+          "fps_nominal",
+          "variable_frame_rate",
+          "has_audio",
+          "audio_preservation",
+          "container",
+          "video_codec",
+          "rotation_applied"
+        ],
+        "title": "Video",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "PrivacyShield Design",
+    "version": "3.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/evaluation/artifacts/{artifact_id}": {
+      "get": {
+        "operationId": "missing_api_v1_evaluation_artifacts__artifact_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Missing"
+      }
+    },
+    "/api/v1/evaluation/manifest": {
+      "get": {
+        "operationId": "manifest_api_v1_evaluation_manifest_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Manifest"
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/v1/jobs": {
+      "post": {
+        "operationId": "upload_api_v1_jobs_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "capture_events": {
+                    "description": "JSON list of up to 120 CaptureEvent values",
+                    "type": "string"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Upload"
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "delete": {
+        "operationId": "cancel_api_v1_jobs__job_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid4",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Cancel"
+      },
+      "get": {
+        "operationId": "poll_api_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid4",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Poll"
+      }
+    },
+    "/api/v1/jobs/{job_id}/export": {
+      "get": {
+        "operationId": "blocked_api_v1_jobs__job_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid4",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Blocked"
+      }
+    },
+    "/api/v1/jobs/{job_id}/render": {
+      "post": {
+        "operationId": "blocked_api_v1_jobs__job_id__render_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid4",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Blocked"
+      }
+    },
+    "/api/v1/jobs/{job_id}/review": {
+      "put": {
+        "operationId": "save_review_api_v1_jobs__job_id__review_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid4",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Review"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Saved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Save Review"
+      }
+    },
+    "/api/v1/jobs/{job_id}/source": {
+      "get": {
+        "operationId": "source_api_v1_jobs__job_id__source_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid4",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Source"
+      }
+    },
+    "/api/v1/session": {
+      "get": {
+        "operationId": "session_api_v1_session_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Session"
+      }
+    }
+  }
+}

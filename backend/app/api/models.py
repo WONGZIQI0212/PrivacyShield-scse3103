@@ -201,7 +201,7 @@ class Decision(DTO):
     detection_id: UUID4
     decision: Literal["accepted", "edited", "dismissed"]
     resolved_category: Sensitive | None = None
-    note: str | None = Field(default=None, max_length=500)
+    note: str = Field(default="", max_length=500, exclude_if=lambda value: not value)
 
 
 class Review(DTO):

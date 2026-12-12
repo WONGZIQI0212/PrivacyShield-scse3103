@@ -1,0 +1,33 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "captured_monotonic_ms": {
+      "minimum": 0,
+      "title": "Captured Monotonic Ms",
+      "type": "number"
+    },
+    "jpeg_base64": {
+      "maxLength": 1398104,
+      "title": "Jpeg Base64",
+      "type": "string"
+    },
+    "seq": {
+      "minimum": 0,
+      "title": "Seq",
+      "type": "integer"
+    },
+    "type": {
+      "const": "frame",
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "seq",
+    "captured_monotonic_ms",
+    "jpeg_base64"
+  ],
+  "title": "Frame",
+  "type": "object"
+}
