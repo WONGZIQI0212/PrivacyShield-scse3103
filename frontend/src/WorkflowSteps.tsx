@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { Job } from "./contracts";
 
 const stages = [
@@ -39,10 +40,16 @@ export function WorkflowSteps({ active }: { active: number | null }) {
             active !== null && index < active ? "step-complete" : undefined
           }
         >
-          <span className="step-marker" aria-hidden="true">
-            {active !== null && index < active ? "✓" : index + 1}
+          <span className="step-label">
+            <span className="step-marker" aria-hidden="true">
+              {active !== null && index < active ? (
+                <Check size={15} />
+              ) : (
+                index + 1
+              )}
+            </span>
+            {stage}
           </span>
-          {stage}
         </li>
       ))}
     </ol>

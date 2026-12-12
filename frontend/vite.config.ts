@@ -16,7 +16,9 @@ function shellWorker(): Plugin {
         ...Object.values(bundle)
           .filter(
             (asset) =>
-              asset.type === "chunk" || asset.fileName.endsWith(".css"),
+              asset.type === "chunk" ||
+              asset.fileName.endsWith(".css") ||
+              asset.fileName.endsWith(".woff2"),
           )
           .map((asset) => "/" + asset.fileName),
       ];
