@@ -7,9 +7,7 @@ async function openReview(page: import("@playwright/test").Page) {
     buffer: Buffer.from("UI fixture only"),
   });
   await page.getByRole("button", { name: "Start analysis" }).click();
-  await expect(
-    page.getByRole("heading", { name: "AI Detections" }),
-  ).toBeVisible();
+  await expect(page.locator('summary[aria-label="Detections"]')).toBeVisible();
 }
 test("mock is explicit, uses canonical review and never exposes protected export", async ({
   page,

@@ -573,6 +573,53 @@ td {
 .workflow-steps .step-complete {
   color: var(--pri);
 }
+.review-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.review-actions {
+  border-bottom: 1px solid #526175;
+  padding-bottom: 8px;
+}
+.review-actions .mu {
+  margin: 5px 0;
+}
+.review-sections {
+  min-height: 0;
+  overflow: auto;
+}
+.inspector-section {
+  border-bottom: 1px solid #526175;
+  padding: 0 4px 4px;
+}
+.inspector-section > summary {
+  padding: 12px 3px;
+  cursor: pointer;
+  font-weight: 650;
+}
+.inspector-section > summary span {
+  margin-left: 8px;
+  color: #b6c4d4;
+  font-size: 13px;
+  font-weight: 400;
+}
+.inspector-section h2,
+.inspector-section h3 {
+  font-size: 16px;
+}
+.studio .detection-actions {
+  border: 0;
+  padding: 0;
+}
+.detection-actions .acts {
+  margin: 4px 0;
+}
+.inspector-section .output-flow {
+  border: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
 @media (max-width: 680px) {
   .workflow-steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
