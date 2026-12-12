@@ -1,5 +1,6 @@
 """Exercise the real CPU engine with a generated clip. No private inputs or mocked APIs."""
 import argparse
+import base64
 import json
 from pathlib import Path
 import subprocess
@@ -7,6 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
 from time import monotonic, sleep
+from uuid import uuid4
 
 import av
 import cv2
@@ -64,7 +66,24 @@ def check_api(app, path):
         assert c.get(url + "/export").status_code == 409
         assert c.delete(url).status_code == 204
         assert c.get(url).status_code == 404
-        print(json.dumps({"elapsed_s": round(monotonic()-start, 2), "analysis": a,
+        elapsed = round(monotonic()-start, 2)
+        capture = cv2.VideoCapture(str(path))
+        try:
+            ok, frame = capture.read()
+            assert ok
+        finally:
+            capture.release()
+        encoded = base64.b64encode(cv2.imencode(".jpg", frame)[1]).decode()
+        with c.websocket_connect("wss://localhost/api/v1/live",
+                                 headers={"origin": "http://localhost:5173"}) as ws:
+            ws.send_json(dict(type="hello", contract_version=3, client_id=str(uuid4()),
+                              width=SIZE[0], height=SIZE[1]))
+            ws.send_json(dict(type="frame", seq=1, captured_monotonic_ms=1, jpeg_base64=encoded))
+            live = ws.receive_json()
+            assert live["scan"]["actual_method"] == "hybrid" and live["scan"]["status"] == "completed"
+            assert "012-345" not in json.dumps(live) and "private_association" not in json.dumps(live)
+            assert any(d["category"] == "PHONE" for d in live["detections"])
+        print(json.dumps({"elapsed_s": elapsed, "analysis": a, "live_status": live["scan"]["status"],
                           "categories": [d["category"] for d in job["detections"]],
                           "saved_revision": 1, "cancelled": True}, indent=2))
 
