@@ -281,4 +281,15 @@ test("report presents canonical counts, methods and actual timings without claim
   await expect(
     page.getByText("Counts are not accuracy.", { exact: false }),
   ).toBeVisible();
+  await page.screenshot({
+    path: "test-results/report.png",
+    animations: "disabled",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });
