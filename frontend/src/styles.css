@@ -92,11 +92,23 @@ button:disabled {
   padding: 12px;
   display: grid;
   gap: 12px;
-  grid-template-columns: 150px 1fr 330px;
+  grid-template-columns: 150px minmax(0, 1fr) 330px;
+  grid-template-areas:
+    "tools player review"
+    "timeline timeline timeline";
   grid-template-rows: minmax(420px, calc(100dvh - 210px)) auto;
 }
 .studio .tl {
-  grid-column: 1/-1;
+  grid-area: timeline;
+}
+.studio-player {
+  grid-area: player;
+}
+.studio-tools {
+  grid-area: tools;
+}
+.review-panel {
+  grid-area: review;
 }
 .studio button {
   margin: 3px 0;
@@ -152,6 +164,11 @@ button:disabled {
   left: 12px;
   top: 8px;
   margin: 0;
+  max-width: calc(100% - 24px);
+  background: var(--wb);
+  padding: 4px 6px;
+  border-radius: 4px;
+  pointer-events: none;
 }
 .mk {
   fill: #000a;
@@ -230,8 +247,8 @@ fieldset select {
 }
 .row {
   position: relative;
-  height: 26px;
-  margin: 4px 0 4px 90px;
+  height: 44px;
+  margin: 6px 0 6px 90px;
 }
 .head {
   position: absolute;
@@ -240,6 +257,7 @@ fieldset select {
   font-size: 12px;
   overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .bar {
   position: absolute;
@@ -252,6 +270,7 @@ fieldset select {
   font-size: 11px;
   color: #000;
   text-align: left;
+  overflow: hidden;
 }
 .bar.vid {
   background: #718096;
@@ -278,14 +297,41 @@ fieldset select {
 }
 @media (max-width: 900px) {
   .studio {
-    grid-template-columns: 1fr;
-    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "player" "tools" "timeline" "review";
   }
   .studio .stage {
     height: auto;
     min-height: 0;
     aspect-ratio: 16 / 9;
   }
+  .studio .studio-tools .tool-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+  }
+  .tool-buttons > p {
+    grid-column: 1 / -1;
+  }
+  .studio .review-panel,
+  .studio .review-sections {
+    overflow: visible;
+  }
+  .studio .review-actions {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--wp);
+    padding-top: 8px;
+  }
+}
+.coverage-detail summary {
+  cursor: pointer;
+  font-size: 14px;
 }
 
 /* Existing light pages/dark studio, with accessible states and matching controls. */
