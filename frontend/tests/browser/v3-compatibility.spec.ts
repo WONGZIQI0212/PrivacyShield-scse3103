@@ -17,7 +17,7 @@ test("review submits explicit v3 decisions and keeps uncertain masks nullable", 
   await page.goto(`/jobs/${sampleId}/review`);
   await page.getByRole("button", { name: "Accept", exact: true }).click();
   await page.getByRole("button", { name: "Keep uncertain mask" }).click();
-  await page.getByText("Review intervals", { exact: true }).click();
+  await page.locator("summary").filter({ hasText: "Review intervals" }).click();
   await page.getByRole("button", { name: "I checked this" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => state.saves.length).toBe(1);

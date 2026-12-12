@@ -564,56 +564,7 @@ export default function Studio({
         </section>
       )}
       <div className="studio">
-        <aside className="panel" aria-label="Tools">
-          <h2>Tools</h2>
-          <fieldset disabled={!editable}>
-            <button
-              aria-pressed={tool === "select"}
-              onClick={() => setTool("select")}
-            >
-              Select / move
-            </button>
-            <button
-              aria-pressed={tool === "add"}
-              onClick={() => setTool("add")}
-            >
-              Add mask
-            </button>
-            <button onClick={addNumeric}>Add mask at playhead</button>
-            <button disabled={!cur} onClick={remove}>
-              Delete mask
-            </button>
-            <p className="mu">
-              Drag to move or resize. Numeric controls and keyframe actions are
-              keyboard accessible.
-            </p>
-            <button
-              disabled={!ed.past.length || saving}
-              onClick={() => {
-                ed.undo();
-                refresh();
-              }}
-            >
-              Undo
-            </button>
-            <button
-              disabled={!ed.future.length || saving}
-              onClick={() => {
-                ed.redo();
-                refresh();
-              }}
-            >
-              Redo
-            </button>
-          </fieldset>
-          <button
-            disabled={locked || saving}
-            onClick={() => setCancelAsk(true)}
-          >
-            Cancel job
-          </button>
-        </aside>
-        <main className="panel">
+        <main className="panel studio-player" aria-label="Video preview">
           <div className="stage" ref={stage}>
             {V && (
               <video
@@ -747,8 +698,8 @@ export default function Studio({
             every style; actual blur/pixelation and final protection require the
             backend render.
           </p>
-          <section aria-label="Analysis coverage">
-            <h3>Analysis coverage</h3>
+          <details className="coverage-detail">
+            <summary>Analysis coverage</summary>
             <p>
               With candidates: {job.analysis.completed_with_candidates} · Empty:{" "}
               {job.analysis.completed_empty} · Low quality:{" "}
@@ -763,8 +714,112 @@ export default function Studio({
             <p className="mu">
               Empty or skipped scans are not proof that the video is clear.
             </p>
-          </section>
+          </details>
         </main>
+        <aside className="panel studio-tools" aria-label="Tools">
+          <h2>Tools</h2>
+          <fieldset
+            className="tool-buttons"
+            disabled={!editable}
+            aria-label="Mask tools"
+          >
+            <button
+              aria-pressed={tool === "select"}
+              onClick={() => setTool("select")}
+            >
+              Select / move
+            </button>
+            <button
+              aria-pressed={tool === "add"}
+              onClick={() => setTool("add")}
+            >
+              Add mask
+            </button>
+            <button onClick={addNumeric}>Add mask at playhead</button>
+            <button disabled={!cur} onClick={remove}>
+              Delete mask
+            </button>
+            <p className="mu">
+              Drag to move or resize. Numeric controls and keyframe actions are
+              keyboard accessible.
+            </p>
+            <button
+              disabled={!ed.past.length || saving}
+              onClick={() => {
+                ed.undo();
+                refresh();
+              }}
+            >
+              Undo
+            </button>
+            <button
+              disabled={!ed.future.length || saving}
+              onClick={() => {
+                ed.redo();
+                refresh();
+              }}
+            >
+              Redo
+            </button>
+          </fieldset>
+          <button
+            disabled={locked || saving}
+            onClick={() => setCancelAsk(true)}
+          >
+            Cancel job
+          </button>
+        </aside>
+        <section className="panel tl" aria-label="Timeline">
+          <h2>Timeline</h2>
+          <div className="rows">
+            <div className="row">
+              <span className="head">Video</span>
+              <i className="bar vid" style={{ left: 0, width: "100%" }} />
+            </div>
+            {masks.map((m) => (
+              <div className="row" key={m.mask_id}>
+                <span className="head">
+                  {m.category ?? "UNCERTAIN"} {m.mask_id.slice(0, 4)}
+                </span>
+                <button
+                  className={`bar ${m.category ?? "warn"}${m.mask_id === sel ? " on" : ""}`}
+                  aria-label={`${m.category ?? "Uncertain"} mask ${sec(m.start_ms)} to ${sec(m.end_ms)}`}
+                  style={{
+                    left: `${(m.start_ms / dur) * 100}%`,
+                    width: `${((m.end_ms - m.start_ms) / dur) * 100}%`,
+                  }}
+                  onClick={() => {
+                    setSel(m.mask_id);
+                    seek(m.start_ms);
+                  }}
+                >
+                  ◆{m.keyframes.length}
+                </button>
+              </div>
+            ))}
+            <div className="row">
+              <span className="head">Review</span>
+              {job.review_intervals.map((r) => (
+                <button
+                  key={r.interval_id}
+                  className="bar warn"
+                  aria-label={`${r.reason} ${sec(r.start_ms)}`}
+                  style={{
+                    left: `${(r.start_ms / dur) * 100}%`,
+                    width: `${((r.end_ms - r.start_ms) / dur) * 100}%`,
+                  }}
+                  onClick={() => seek(r.start_ms)}
+                >
+                  {draft.resolved.includes(r.interval_id) ? "✓" : "!"}
+                </button>
+              ))}
+            </div>
+            <div
+              className="play"
+              style={{ left: `calc(90px + (100% - 90px) * ${t / dur})` }}
+            />
+          </div>
+        </section>
         <aside className="panel review-panel" aria-label="Review">
           <div className="review-actions">
             <h2>Review</h2>
@@ -1194,57 +1249,6 @@ export default function Studio({
             </details>
           </div>
         </aside>
-        <section className="panel tl" aria-label="Timeline">
-          <h2>Timeline</h2>
-          <div className="rows">
-            <div className="row">
-              <span className="head">Video</span>
-              <i className="bar vid" style={{ left: 0, width: "100%" }} />
-            </div>
-            {masks.map((m) => (
-              <div className="row" key={m.mask_id}>
-                <span className="head">
-                  {m.category ?? "UNCERTAIN"} {m.mask_id.slice(0, 4)}
-                </span>
-                <button
-                  className={`bar ${m.category ?? "warn"}${m.mask_id === sel ? " on" : ""}`}
-                  aria-label={`${m.category ?? "Uncertain"} mask ${sec(m.start_ms)} to ${sec(m.end_ms)}`}
-                  style={{
-                    left: `${(m.start_ms / dur) * 100}%`,
-                    width: `${((m.end_ms - m.start_ms) / dur) * 100}%`,
-                  }}
-                  onClick={() => {
-                    setSel(m.mask_id);
-                    seek(m.start_ms);
-                  }}
-                >
-                  ◆{m.keyframes.length}
-                </button>
-              </div>
-            ))}
-            <div className="row">
-              <span className="head">Review</span>
-              {job.review_intervals.map((r) => (
-                <button
-                  key={r.interval_id}
-                  className="bar warn"
-                  aria-label={`${r.reason} ${sec(r.start_ms)}`}
-                  style={{
-                    left: `${(r.start_ms / dur) * 100}%`,
-                    width: `${((r.end_ms - r.start_ms) / dur) * 100}%`,
-                  }}
-                  onClick={() => seek(r.start_ms)}
-                >
-                  {draft.resolved.includes(r.interval_id) ? "✓" : "!"}
-                </button>
-              ))}
-            </div>
-            <div
-              className="play"
-              style={{ left: `calc(90px + (100% - 90px) * ${t / dur})` }}
-            />
-          </div>
-        </section>
       </div>
     </>
   );

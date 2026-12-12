@@ -39,7 +39,7 @@ test("required interval blocks completion and category-null mask is preserved", 
     page.getByRole("option", { name: /UNCERTAIN/ }).first(),
   ).toBeAttached();
 });
-test("mobile editor keeps the imported design and has no horizontal overflow", async ({
+test("mobile editor keeps video and timeline above the inspector without overflow", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -55,6 +55,24 @@ test("mobile editor keeps the imported design and has no horizontal overflow", a
   ).toBe(true);
   const viewport = await page.locator(".studio .stage").boundingBox();
   expect(viewport!.height).toBeLessThan(300);
+  const tools = await page
+    .getByRole("complementary", { name: "Tools" })
+    .boundingBox();
+  const timeline = await page
+    .getByRole("region", { name: "Timeline" })
+    .boundingBox();
+  const review = await page
+    .getByRole("complementary", { name: "Review" })
+    .boundingBox();
+  expect(viewport!.y).toBeLessThan(tools!.y);
+  expect(tools!.y).toBeLessThan(timeline!.y);
+  expect(timeline!.y).toBeLessThan(review!.y);
+  const bars = await page
+    .locator(".tl button.bar")
+    .evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().toJSON()),
+    );
+  expect(bars[0].bottom).toBeLessThanOrEqual(bars[1].top);
   await page.screenshot({
     path: "test-results/p2-review-mobile.png",
     fullPage: true,
