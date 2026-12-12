@@ -18,6 +18,7 @@ import {
   type Mask,
 } from "./contracts";
 import OutputFlow from "./OutputFlow";
+import { jobStep, WorkflowSteps } from "./WorkflowSteps";
 type Drag = {
   mode: "draw" | "move" | "resize";
   id: string;
@@ -493,11 +494,17 @@ export default function Studio({
       : filter === "unresolved"
         ? !draft.decisions.some((r) => r.detection_id === d.detection_id)
         : d.category === filter;
+  const reviewItems = remaining(job, draft);
   return (
     <>
+      <div className="workflow-shell">
+        <WorkflowSteps
+          active={dirty && job.status === "review_required" ? 2 : jobStep(job)}
+        />
+      </div>
       <div className="job-strip" role="status">
         <strong>{labels[job.status]}</strong> · Revision {job.revision} ·{" "}
-        {remaining(job, draft)} review items ·{" "}
+        {reviewItems} review items ·{" "}
         {saving ? "Saving…" : dirty ? "Unsaved changes" : "Saved"}
         {V && ` · ${V.width}×${V.height} · ${sec(V.duration_ms)}`}
       </div>
@@ -1038,7 +1045,7 @@ export default function Studio({
               </p>
             </fieldset>
           )}
-          <div className="acts">
+          <div className="acts" role="group" aria-label="Review actions">
             <button
               disabled={!dirty || saving || !editable}
               onClick={() => void save(false)}
@@ -1047,13 +1054,26 @@ export default function Studio({
             </button>
             <button
               disabled={
-                dirty || remaining(job, draft) > 0 || saving || !editable
+                dirty ||
+                reviewItems > 0 ||
+                saving ||
+                !editable ||
+                job.review_complete
               }
               onClick={() => void save(true)}
             >
               Mark review complete
             </button>
           </div>
+          {editable && !job.review_complete && (
+            <p className="mu">
+              {reviewItems > 0
+                ? "Review the remaining items to continue."
+                : dirty
+                  ? "Save your edits before completing review."
+                  : "Mark review complete to enable rendering."}
+            </p>
+          )}
           <OutputFlow
             job={job}
             dirty={dirty}
