@@ -8,9 +8,7 @@ test("unknown schema is rejected before opening review", async ({ page }) => {
   await expect(
     page.getByText(/Response does not match contract v3/),
   ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "AI Detections" }),
-  ).toHaveCount(0);
+  await expect(page.locator('summary[aria-label="Detections"]')).toHaveCount(0);
 });
 test("review submits explicit v3 decisions and keeps uncertain masks nullable", async ({
   page,
@@ -19,10 +17,9 @@ test("review submits explicit v3 decisions and keeps uncertain masks nullable", 
   await page.goto(`/jobs/${sampleId}/review`);
   await page.getByRole("button", { name: "Accept", exact: true }).click();
   await page.getByRole("button", { name: "Keep uncertain mask" }).click();
+  await page.getByText("Review intervals", { exact: true }).click();
   await page.getByRole("button", { name: "I checked this" }).click();
-  await page
-    .getByRole("button", { name: "Save (unsaved changes)", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => state.saves.length).toBe(1);
   expect(state.saves[0].detection_reviews).toHaveLength(2);
   expect(state.saves[0].masks[1].category).toBeNull();
@@ -32,6 +29,9 @@ test("review submits explicit v3 decisions and keeps uncertain masks nullable", 
   await page.getByRole("button", { name: "Mark review complete" }).click();
   await expect.poll(() => state.saves.length).toBe(2);
   expect(state.saves[1].review_complete).toBe(true);
+  await expect(
+    page.locator('.workflow-steps [aria-current="step"]'),
+  ).toContainText("Render & verify");
 });
 test("revision conflict preserves draft until explicit discard", async ({
   page,
@@ -40,9 +40,7 @@ test("revision conflict preserves draft until explicit discard", async ({
   state.conflict = true;
   await page.goto(`/jobs/${sampleId}/review`);
   await page.getByRole("button", { name: "Add mask at playhead" }).click();
-  await page
-    .getByRole("button", { name: "Save (unsaved changes)", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Revision conflict" }),
   ).toBeVisible();
@@ -62,15 +60,13 @@ test("edits during saving survive the response and use the returned revision", a
   });
   await page.goto(`/jobs/${sampleId}/review`);
   await page.getByRole("button", { name: "Add mask at playhead" }).click();
-  await page
-    .getByRole("button", { name: "Save (unsaved changes)", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => state.saves.length).toBe(1);
   await page.getByRole("button", { name: "Add mask at playhead" }).click();
   release();
   await expect(page.getByRole("option", { name: /Mask 4/ })).toBeAttached();
   await expect(
-    page.getByRole("button", { name: "Save (unsaved changes)", exact: true }),
+    page.getByRole("button", { name: "Save", exact: true }),
   ).toBeEnabled();
   await page.waitForTimeout(1100);
   await expect(page.getByRole("option", { name: /Mask 4/ })).toBeAttached();
@@ -150,6 +146,9 @@ test("rendered preview inspection and explicit confirmation precede export", asy
     page.getByRole("link", { name: "Download protected video" }),
   ).toBeVisible();
   expect(state.confirms).toBe(1);
+  await expect(
+    page.locator('.workflow-steps [aria-current="step"]'),
+  ).toContainText("Download");
 });
 test("verification failure never enables confirmation or download", async ({
   page,

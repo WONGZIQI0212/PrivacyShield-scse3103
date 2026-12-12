@@ -65,9 +65,12 @@ export default function Studio({
     [noVideo, setNoVideo] = useState(false),
     [size, setSize] = useState({ cw: 640, ch: 360 }),
     [notes, setNotes] = useState<Record<string, string>>({}),
+    [dismissId, setDismissId] = useState<string | null>(null),
     [filter, setFilter] = useState("all"),
     [preview, setPreview] = useState(false);
   const stage = useRef<HTMLDivElement>(null),
+    maskSection = useRef<HTMLDetailsElement>(null),
+    outputSection = useRef<HTMLDetailsElement>(null),
     vref = useRef<HTMLVideoElement>(null),
     drag = useRef<Drag>(null),
     pollController = useRef<AbortController | null>(null),
@@ -89,6 +92,7 @@ export default function Studio({
     setSel(null);
     setT(0);
     setNotes({});
+    setDismissId(null);
     setNoVideo(false);
     refresh();
     const poll = async () => {
@@ -141,6 +145,17 @@ export default function Studio({
     job = ed?.job,
     draft = ed?.draft,
     dirty = !!ed?.dirty;
+  const activeMaskId = draft?.masks.some((mask) => mask.mask_id === sel)
+    ? sel
+    : null;
+  const outputStage = job ? jobStep(job) : null;
+  useEffect(() => {
+    if (activeMaskId && maskSection.current) maskSection.current.open = true;
+  }, [activeMaskId]);
+  useEffect(() => {
+    if (outputStage !== null && outputStage >= 3 && outputSection.current)
+      outputSection.current.open = true;
+  }, [outputStage]);
   useEffect(() => {
     onDirty(dirty || saving);
   }, [dirty, saving, onDirty]);
@@ -750,351 +765,434 @@ export default function Studio({
             </p>
           </section>
         </main>
-        <aside className="panel" aria-label="Review">
-          <h2>AI Detections</h2>
-          <label>
-            Filter detections
-            <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-              <option value="all">All review candidates</option>
-              <option value="PHONE">Phone</option>
-              <option value="ADDRESS">Address</option>
-              <option value="UNCERTAIN">Uncertain</option>
-              <option value="unresolved">Unresolved</option>
-            </select>
-          </label>
-          {!job.detections.length && (
-            <p>
-              No detections returned. Inspect the full video and coverage; add
-              manual masks if needed.
+        <aside className="panel review-panel" aria-label="Review">
+          <div className="review-actions">
+            <h2>Review</h2>
+            <p className="mu">
+              {reviewItems} {reviewItems === 1 ? "item" : "items"} remaining ·{" "}
+              {saving ? "Working…" : dirty ? "Unsaved edits" : "Saved"}
             </p>
-          )}
-          <ul className="list">
-            {job.detections.filter(filterDetection).map((d) => {
-              const mask = masks.find(
-                  (m) => m.source_detection_id === d.detection_id,
-                ),
-                review = draft.decisions.find(
-                  (r) => r.detection_id === d.detection_id,
-                ),
-                status =
-                  review?.decision ?? mask?.review_status ?? d.review_status;
-              return (
-                <li key={d.detection_id}>
-                  <button
-                    className="item"
-                    onClick={() => {
-                      seek(d.start_ms);
-                      setSel(mask?.mask_id ?? null);
-                    }}
-                  >
-                    <b>{d.category}</b> {sec(d.start_ms)}–{sec(d.end_ms)} ·
-                    Score {d.confidence.toFixed(2)} {d.text_preview}
-                    <br />
-                    <small>
-                      {d.evidence.map((e) => evidenceLabels[e.code]).join(", ")}{" "}
-                      · {status}
-                    </small>
-                  </button>
-                  <p className="mu">
-                    Score is not a calibrated probability.
-                    {d.category === "UNCERTAIN" &&
-                      ` Suggested category: ${d.proposed_category ?? "none"}; classification remains unresolved.`}
-                  </p>
-                  <fieldset disabled={!editable}>
-                    <label>
-                      Dismissal reason (no personal details)
-                      <input
-                        maxLength={300}
-                        value={notes[d.detection_id] ?? ""}
-                        onChange={(e) =>
-                          setNotes({
-                            ...notes,
-                            [d.detection_id]: e.target.value,
-                          })
+            <div className="acts" role="group" aria-label="Review actions">
+              <button
+                className={dirty ? "pri" : undefined}
+                disabled={!dirty || saving || !editable}
+                onClick={() => void save(false)}
+              >
+                Save
+              </button>
+              <button
+                className={!dirty && reviewItems === 0 ? "pri" : undefined}
+                disabled={
+                  dirty ||
+                  reviewItems > 0 ||
+                  saving ||
+                  !editable ||
+                  job.review_complete
+                }
+                onClick={() => void save(true)}
+              >
+                Mark review complete
+              </button>
+            </div>
+            {editable && !job.review_complete && (
+              <p className="mu">
+                {reviewItems > 0
+                  ? "Review the remaining items to continue."
+                  : dirty
+                    ? "Save your edits before completing review."
+                    : "Mark review complete to enable rendering."}
+              </p>
+            )}
+          </div>
+          <div className="review-sections">
+            <details className="inspector-section" open>
+              <summary aria-label="Detections">
+                Detections <span>{job.detections.length}</span>
+              </summary>
+              <p className="mu">
+                Scores are model outputs with no calibrated probability.
+              </p>
+              <label>
+                Filter detections
+                <select
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                >
+                  <option value="all">All review candidates</option>
+                  <option value="PHONE">Phone</option>
+                  <option value="ADDRESS">Address</option>
+                  <option value="UNCERTAIN">Uncertain</option>
+                  <option value="unresolved">Unresolved</option>
+                </select>
+              </label>
+              {!job.detections.length && (
+                <p>
+                  No detections returned. Inspect the full video and coverage;
+                  add manual masks if needed.
+                </p>
+              )}
+              <ul className="list">
+                {job.detections.filter(filterDetection).map((d) => {
+                  const mask = masks.find(
+                      (m) => m.source_detection_id === d.detection_id,
+                    ),
+                    review = draft.decisions.find(
+                      (r) => r.detection_id === d.detection_id,
+                    ),
+                    status =
+                      review?.decision ??
+                      mask?.review_status ??
+                      d.review_status;
+                  return (
+                    <li key={d.detection_id}>
+                      <button
+                        className="item"
+                        onClick={() => {
+                          seek(d.start_ms);
+                          setSel(mask?.mask_id ?? null);
+                        }}
+                      >
+                        <b>{d.category}</b> {sec(d.start_ms)}–{sec(d.end_ms)} ·
+                        Score {d.confidence.toFixed(2)} {d.text_preview}
+                        <br />
+                        <small>
+                          {d.evidence
+                            .map((e) => evidenceLabels[e.code])
+                            .join(", ")}{" "}
+                          · {status}
+                        </small>
+                      </button>
+                      {d.category === "UNCERTAIN" && (
+                        <p className="mu">
+                          Suggested category: {d.proposed_category ?? "none"}
+                        </p>
+                      )}
+                      <fieldset
+                        className="detection-actions"
+                        disabled={!editable}
+                        aria-label="Detection actions"
+                      >
+                        <span className="acts">
+                          {d.category === "UNCERTAIN" ? (
+                            <>
+                              <button onClick={() => act(d, "accepted", null)}>
+                                Keep uncertain mask
+                              </button>
+                              <button
+                                onClick={() => act(d, "accepted", "PHONE")}
+                              >
+                                Mask as phone
+                              </button>
+                              <button
+                                onClick={() => act(d, "accepted", "ADDRESS")}
+                              >
+                                Mask as address
+                              </button>
+                            </>
+                          ) : (
+                            <button onClick={() => act(d, "accepted")}>
+                              Accept
+                            </button>
+                          )}
+                          <button
+                            aria-expanded={dismissId === d.detection_id}
+                            onClick={() =>
+                              setDismissId(
+                                dismissId === d.detection_id
+                                  ? null
+                                  : d.detection_id,
+                              )
+                            }
+                          >
+                            Dismiss
+                          </button>
+                        </span>
+                        {dismissId === d.detection_id && (
+                          <>
+                            <label>
+                              Dismissal reason (no personal details)
+                              <input
+                                maxLength={300}
+                                value={notes[d.detection_id] ?? ""}
+                                onChange={(e) =>
+                                  setNotes({
+                                    ...notes,
+                                    [d.detection_id]: e.target.value,
+                                  })
+                                }
+                              />
+                            </label>
+                            <button
+                              disabled={!notes[d.detection_id]?.trim()}
+                              onClick={() => {
+                                act(d, "dismissed");
+                                setDismissId(null);
+                              }}
+                            >
+                              Confirm dismissal
+                            </button>
+                          </>
+                        )}
+                      </fieldset>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+            <details className="inspector-section">
+              <summary>
+                Review intervals{" "}
+                <span>
+                  {
+                    job.review_intervals.filter(
+                      (r) => !draft.resolved.includes(r.interval_id),
+                    ).length
+                  }{" "}
+                  open
+                </span>
+              </summary>
+              {!job.review_intervals.length && (
+                <p className="mu">No review intervals.</p>
+              )}
+              <ul className="list">
+                {job.review_intervals.map((r) => {
+                  const ok = draft.resolved.includes(r.interval_id);
+                  return (
+                    <li key={r.interval_id}>
+                      <button className="item" onClick={() => seek(r.start_ms)}>
+                        {ok ? "✓" : "!"} {r.reason.replaceAll("_", " ")}{" "}
+                        {sec(r.start_ms)}–{sec(r.end_ms)} ·{" "}
+                        {ok ? "resolved" : "needs action"}
+                      </button>
+                      <button
+                        disabled={!editable}
+                        onClick={() =>
+                          change((d) => ({
+                            ...d,
+                            resolved: ok
+                              ? d.resolved.filter((id) => id !== r.interval_id)
+                              : [...d.resolved, r.interval_id],
+                          }))
                         }
+                      >
+                        {ok ? "Reopen interval" : "I checked this"}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+            <details className="inspector-section" ref={maskSection}>
+              <summary>
+                Mask settings <span>{masks.length}</span>
+              </summary>
+              {masks.length > 0 && (
+                <label>
+                  Selected region
+                  <select
+                    value={sel ?? ""}
+                    onChange={(e) => setSel(e.target.value || null)}
+                  >
+                    <option value="">No selection</option>
+                    {masks.map((m, i) => (
+                      <option key={m.mask_id} value={m.mask_id}>
+                        Mask {i + 1} · {m.category ?? "UNCERTAIN"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {cur && curBox && (
+                <fieldset disabled={!editable}>
+                  <legend>Selected mask</legend>
+                  {(["x", "y", "width", "height"] as const).map((k) => (
+                    <label key={k}>
+                      {k}
+                      <input
+                        type="number"
+                        step={1}
+                        value={curBox[k]}
+                        onChange={(e) => {
+                          const value = Number(e.target.value);
+                          if (Number.isFinite(value))
+                            upd(cur.mask_id, (m) =>
+                              setBoxAt(
+                                m,
+                                t,
+                                clipBox(
+                                  { ...curBox, [k]: value },
+                                  st.vw,
+                                  st.vh,
+                                ),
+                              ),
+                            );
+                        }}
                       />
                     </label>
-                    <span className="acts">
-                      {d.category === "UNCERTAIN" ? (
-                        <>
-                          <button onClick={() => act(d, "accepted", null)}>
-                            Keep uncertain mask
-                          </button>
-                          <button onClick={() => act(d, "accepted", "PHONE")}>
-                            Mask as phone
-                          </button>
-                          <button onClick={() => act(d, "accepted", "ADDRESS")}>
-                            Mask as address
-                          </button>
-                        </>
-                      ) : (
-                        <button onClick={() => act(d, "accepted")}>
-                          Accept
-                        </button>
-                      )}
-                      <button onClick={() => act(d, "dismissed")}>
-                        Dismiss
-                      </button>
-                    </span>
-                  </fieldset>
-                </li>
-              );
-            })}
-          </ul>
-          <h3>
-            Review queue (
-            {
-              job.review_intervals.filter(
-                (r) => !draft.resolved.includes(r.interval_id),
-              ).length
-            }{" "}
-            open)
-          </h3>
-          <ul className="list">
-            {job.review_intervals.map((r) => {
-              const ok = draft.resolved.includes(r.interval_id);
-              return (
-                <li key={r.interval_id}>
-                  <button className="item" onClick={() => seek(r.start_ms)}>
-                    {ok ? "✓" : "!"} {r.reason.replaceAll("_", " ")}{" "}
-                    {sec(r.start_ms)}–{sec(r.end_ms)} ·{" "}
-                    {ok ? "resolved" : "needs action"}
-                  </button>
-                  <button
-                    disabled={!editable}
-                    onClick={() =>
-                      change((d) => ({
-                        ...d,
-                        resolved: ok
-                          ? d.resolved.filter((id) => id !== r.interval_id)
-                          : [...d.resolved, r.interval_id],
-                      }))
-                    }
-                  >
-                    {ok ? "Reopen interval" : "I checked this"}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {masks.length > 0 && (
-            <label>
-              Selected region
-              <select
-                value={sel ?? ""}
-                onChange={(e) => setSel(e.target.value || null)}
-              >
-                <option value="">No selection</option>
-                {masks.map((m, i) => (
-                  <option key={m.mask_id} value={m.mask_id}>
-                    Mask {i + 1} · {m.category ?? "UNCERTAIN"}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {cur && curBox && (
-            <fieldset disabled={!editable}>
-              <legend>Selected mask</legend>
-              {(["x", "y", "width", "height"] as const).map((k) => (
-                <label key={k}>
-                  {k}
-                  <input
-                    type="number"
-                    step={1}
-                    value={curBox[k]}
-                    onChange={(e) => {
-                      const value = Number(e.target.value);
-                      if (Number.isFinite(value))
-                        upd(cur.mask_id, (m) =>
-                          setBoxAt(
-                            m,
-                            t,
-                            clipBox({ ...curBox, [k]: value }, st.vw, st.vh),
-                          ),
-                        );
-                    }}
-                  />
-                </label>
-              ))}
-              <label>
-                start ms
-                <input
-                  type="number"
-                  step={1}
-                  value={cur.start_ms}
-                  onChange={(e) => retime(cur, "start_ms", +e.target.value)}
-                />
-              </label>
-              <label>
-                end ms
-                <input
-                  type="number"
-                  step={1}
-                  value={cur.end_ms}
-                  onChange={(e) => retime(cur, "end_ms", +e.target.value)}
-                />
-              </label>
-              <label>
-                style
-                <select
-                  value={cur.style}
-                  onChange={(e) =>
-                    upd(cur.mask_id, (m) => ({
-                      ...m,
-                      style: e.target.value as Mask["style"],
-                      strength: e.target.value === "solid" ? 1 : m.strength,
-                    }))
-                  }
-                >
-                  <option value="solid">Solid</option>
-                  <option value="blur">Blur</option>
-                  <option value="pixelate">Pixelate</option>
-                </select>
-              </label>
-              <label>
-                strength (1–10)
-                <input
-                  type="number"
-                  min={1}
-                  max={10}
-                  step={1}
-                  disabled={cur.style === "solid"}
-                  value={cur.strength}
-                  onChange={(e) =>
-                    upd(cur.mask_id, (m) => ({
-                      ...m,
-                      strength: +e.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <label>
-                type
-                <select
-                  value={cur.category ?? ""}
-                  onChange={(e) =>
-                    upd(cur.mask_id, (m) => ({
-                      ...m,
-                      category: (e.target.value || null) as Mask["category"],
-                      proposed_category: (e.target.value ||
-                        null) as Mask["category"],
-                    }))
-                  }
-                >
-                  <option value="">UNCERTAIN / unresolved</option>
-                  <option>PHONE</option>
-                  <option>ADDRESS</option>
-                </select>
-              </label>
-              <h3>Keyframes</h3>
-              <button
-                onClick={() => {
-                  const time = Math.max(
-                    cur.start_ms,
-                    Math.min(cur.end_ms - 1, t),
-                  );
-                  if (cur.keyframes.some((k) => k.time_ms === time)) {
-                    setMsg("A keyframe already exists at this time.");
-                    return;
-                  }
-                  upd(cur.mask_id, (m) => ({
-                    ...m,
-                    keyframes: [
-                      ...m.keyframes,
-                      { time_ms: time, box: curBox, source: "user" as const },
-                    ].sort((a, b) => a.time_ms - b.time_ms),
-                  }));
-                }}
-              >
-                Add keyframe at playhead
-              </button>
-              {cur.keyframes.map((k, i) => (
-                <div className="keyframe" key={k.time_ms}>
-                  <button onClick={() => seek(k.time_ms)}>
-                    Seek keyframe {i + 1}
-                  </button>
+                  ))}
                   <label>
-                    Keyframe {i + 1} time (ms)
+                    start ms
                     <input
                       type="number"
                       step={1}
-                      value={k.time_ms}
-                      onChange={(e) => frameTime(i, +e.target.value)}
+                      value={cur.start_ms}
+                      onChange={(e) => retime(cur, "start_ms", +e.target.value)}
                     />
                   </label>
+                  <label>
+                    end ms
+                    <input
+                      type="number"
+                      step={1}
+                      value={cur.end_ms}
+                      onChange={(e) => retime(cur, "end_ms", +e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    style
+                    <select
+                      value={cur.style}
+                      onChange={(e) =>
+                        upd(cur.mask_id, (m) => ({
+                          ...m,
+                          style: e.target.value as Mask["style"],
+                          strength: e.target.value === "solid" ? 1 : m.strength,
+                        }))
+                      }
+                    >
+                      <option value="solid">Solid</option>
+                      <option value="blur">Blur</option>
+                      <option value="pixelate">Pixelate</option>
+                    </select>
+                  </label>
+                  <label>
+                    strength (1–10)
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      step={1}
+                      disabled={cur.style === "solid"}
+                      value={cur.strength}
+                      onChange={(e) =>
+                        upd(cur.mask_id, (m) => ({
+                          ...m,
+                          strength: +e.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label>
+                    type
+                    <select
+                      value={cur.category ?? ""}
+                      onChange={(e) =>
+                        upd(cur.mask_id, (m) => ({
+                          ...m,
+                          category: (e.target.value ||
+                            null) as Mask["category"],
+                          proposed_category: (e.target.value ||
+                            null) as Mask["category"],
+                        }))
+                      }
+                    >
+                      <option value="">UNCERTAIN / unresolved</option>
+                      <option>PHONE</option>
+                      <option>ADDRESS</option>
+                    </select>
+                  </label>
+                  <h3>Keyframes</h3>
                   <button
-                    disabled={cur.keyframes.length === 1}
-                    onClick={() =>
+                    onClick={() => {
+                      const time = Math.max(
+                        cur.start_ms,
+                        Math.min(cur.end_ms - 1, t),
+                      );
+                      if (cur.keyframes.some((k) => k.time_ms === time)) {
+                        setMsg("A keyframe already exists at this time.");
+                        return;
+                      }
                       upd(cur.mask_id, (m) => ({
                         ...m,
-                        keyframes: m.keyframes.filter(
-                          (_, index) => index !== i,
-                        ),
-                      }))
-                    }
+                        keyframes: [
+                          ...m.keyframes,
+                          {
+                            time_ms: time,
+                            box: curBox,
+                            source: "user" as const,
+                          },
+                        ].sort((a, b) => a.time_ms - b.time_ms),
+                      }));
+                    }}
                   >
-                    Remove keyframe {i + 1}
+                    Add keyframe at playhead
                   </button>
-                </div>
-              ))}
-              <p className="mu">
-                Solid is the default. Blur and pixelation are less robust.
-                Keyframes interpolate within the mask interval; known tracking
-                gaps still require review.
-              </p>
-            </fieldset>
-          )}
-          <div className="acts" role="group" aria-label="Review actions">
-            <button
-              disabled={!dirty || saving || !editable}
-              onClick={() => void save(false)}
-            >
-              {saving ? "Saving…" : dirty ? "Save (unsaved changes)" : "Saved"}
-            </button>
-            <button
-              disabled={
-                dirty ||
-                reviewItems > 0 ||
-                saving ||
-                !editable ||
-                job.review_complete
-              }
-              onClick={() => void save(true)}
-            >
-              Mark review complete
-            </button>
+                  {cur.keyframes.map((k, i) => (
+                    <div className="keyframe" key={k.time_ms}>
+                      <button onClick={() => seek(k.time_ms)}>
+                        Seek keyframe {i + 1}
+                      </button>
+                      <label>
+                        Keyframe {i + 1} time (ms)
+                        <input
+                          type="number"
+                          step={1}
+                          value={k.time_ms}
+                          onChange={(e) => frameTime(i, +e.target.value)}
+                        />
+                      </label>
+                      <button
+                        disabled={cur.keyframes.length === 1}
+                        onClick={() =>
+                          upd(cur.mask_id, (m) => ({
+                            ...m,
+                            keyframes: m.keyframes.filter(
+                              (_, index) => index !== i,
+                            ),
+                          }))
+                        }
+                      >
+                        Remove keyframe {i + 1}
+                      </button>
+                    </div>
+                  ))}
+                  <p className="mu">
+                    Solid is the default. Blur and pixelation are less robust.
+                    Keyframes interpolate within the mask interval; known
+                    tracking gaps still require review.
+                  </p>
+                </fieldset>
+              )}
+              {!cur && (
+                <p className="mu">
+                  Select a mask on the video or timeline to edit it.
+                </p>
+              )}
+            </details>
+            <details className="inspector-section" ref={outputSection}>
+              <summary>
+                Output{" "}
+                <span>{job.verification.status.replaceAll("_", " ")}</span>
+              </summary>
+              <OutputFlow
+                job={job}
+                dirty={dirty}
+                disabled={locked || !!ed.conflict || saving}
+                onJob={(next) => {
+                  ed.poll(next);
+                  refresh();
+                }}
+                onBusy={(value) => {
+                  mutation.current = value;
+                  setSaving(value);
+                }}
+                onError={(e) => {
+                  if (expired(e)) setLocked(true);
+                }}
+                onSeek={seek}
+              />
+            </details>
           </div>
-          {editable && !job.review_complete && (
-            <p className="mu">
-              {reviewItems > 0
-                ? "Review the remaining items to continue."
-                : dirty
-                  ? "Save your edits before completing review."
-                  : "Mark review complete to enable rendering."}
-            </p>
-          )}
-          <OutputFlow
-            job={job}
-            dirty={dirty}
-            disabled={locked || !!ed.conflict || saving}
-            onJob={(next) => {
-              ed.poll(next);
-              refresh();
-            }}
-            onBusy={(value) => {
-              mutation.current = value;
-              setSaving(value);
-            }}
-            onError={(e) => {
-              if (expired(e)) setLocked(true);
-            }}
-            onSeek={seek}
-          />
-          <p role="status">
-            Status: {job.status} · Verification:{" "}
-            {job.verification.status.replaceAll("_", " ")}
-          </p>
         </aside>
         <section className="panel tl" aria-label="Timeline">
           <h2>Timeline</h2>
