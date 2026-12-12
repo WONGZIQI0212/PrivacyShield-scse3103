@@ -94,7 +94,7 @@ Course calendar: **21 December 2026** design submission; **21 January 2027** fin
 
 ## Current P2 frontend
 
-The React/Vite client on `feature/p2-upload-review` implements upload/review,
+The shared React/Vite client in `frontend/` implements upload/review,
 verification/export presentation, sampled camera, recording, PWA and the
 evaluation dashboard while retaining the supplied UI. See
 [frontend/README.md](frontend/README.md) for run/test commands and

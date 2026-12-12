@@ -1,9 +1,8 @@
 # P2 implementation handoff — 5 December 2026
 
-Owner: **Tang Yu Shan**. Branch: `feature/p2-upload-review`.
-The remaining client workflows are implemented against contract-v3 fixtures while
-preserving the user's imported UI. This replaces the previous handoff; the
-[import assessment](P2_FRONTEND_ASSESSMENT.md) is historical.
+Owner: **Tang Yu Shan**. The shared frontend is in `frontend/` on `main`.
+Client workflows are implemented against contract-v3 fixtures while preserving
+the existing UI. Real provider and physical-device acceptance remain outstanding.
 
 ## Routes and implementation
 
@@ -18,9 +17,7 @@ preserving the user's imported UI. This replaces the previous handoff; the
 | `contracts.ts`, `http.ts`, `api.ts` | Temporary runtime-validated contract-v3 DTOs, same-origin/no-store HTTP, timeout/abort, canonical errors, response identity and revision checks. |
 | `public/manifest.webmanifest`, icons, `scripts/service-worker.js`, `pwa.ts` | Installable shell assets, cache exclusions, offline notice and idle-window update protocol. Vite emits the versioned service worker at build time. |
 
-Plain CSS/SVG is an explicit implementation choice to retain the supplied design.
-The older Tailwind/shadcn/Konva stack names in the plan are superseded by that
-user preference. Responsive controls and internal panel scrolling retain the
+Plain CSS/SVG retains the existing design in accordance with the user's request. Responsive controls and internal panel scrolling retain the
 original visual structure. Numeric controls provide alternatives to pointer edits.
 No new classifier, renderer or metric producer was implemented.
 
@@ -69,8 +66,7 @@ Windows, Node 25.9.0, isolated installed Google Chrome; 5 December 2026:
   identity, review snapshots/conflicts, uncertainty, live sequences/timeouts,
   reconnects, recording offsets/freeze and export gating.
 - `npm run test:browser`: **25 passed** across mock, API compatibility and
-  production-PWA projects. The last recording-list display change was additionally
-  checked with all **5 camera tests passing**.
+  production-PWA projects on the curated main integration.
 - Browser coverage includes incompatible schema, explicit review payloads, save
   races/conflicts, guarded navigation, invalid file, keyboard mask/keyframe edits,
   verification failure/resolution/preview/confirmation, canonical report, camera
@@ -84,8 +80,13 @@ Windows, Node 25.9.0, isolated installed Google Chrome; 5 December 2026:
 - `npm audit`: zero known vulnerabilities at the time checked. Dependencies are
   locked; React remains 18.3.1 and Vite is 7.3.8. No private media is committed.
 
-Camera lifecycle cases launch fresh Chrome processes to isolate the Windows
-synthetic device; an earlier shared-process run exposed device disappearance.
+Camera cases launch fresh Chrome processes to isolate the Windows synthetic
+device, and wait for actual encoded chunks before stopping. The rendered-preview
+test uses a checked-in synthetic VP8/WebM fixture, generated and decoded with
+`frontend/scripts/generate-preview-fixture.mjs`; it has no camera startup dependency.
+Earlier runs exposed disappearing devices and empty/undecodable generated clips;
+confirmation/export stayed blocked. The complete suite was rerun after correcting
+the test fixtures.
 Camera/browser tests use synthetic streams and intercepted REST/WebSocket
 responses. They exercise the actual client and browser MediaRecorder, not P1
 inference, P3 rendering or a physical phone. Expected refused health connections
@@ -111,19 +112,20 @@ P2 has implemented the client side; remaining evidence depends on the provider,
 real measured artifacts and physical devices. Commands are in
 [frontend/README.md](../frontend/README.md).
 
-## Incremental commits
+## Integration sequence with P3
 
-1. `31d449a` — validated contract-v3 API foundation.
-2. `d003139` — upload and review editor migration.
-3. `f714185` — verified output inspection and confirmation.
-4. `f93ce58` — sampled camera protocol and lifecycle.
-5. `45a06e7` — bounded recording and capture-to-review upload.
-6. `5b1b68c` — installable shell and private-data cache exclusions.
-7. `ee768c0` — published evaluation artifacts and pending states.
-8. `70cf4c2` — update the TypeScript test runtime; dependency audit clean.
-9. `c1a593d` — response/state validation, camera recovery, risk-event list,
-   viewport sizing, regression coverage and readable source formatting.
-10. Documentation handoff is a separate commit visible in branch history.
+1. Publish health/session, contract-v3 schemas and sanitized provider fixtures.
+   Compare them against `frontend/src/contracts.ts`, then generate shared types.
+2. Connect upload → analysis/poll → authenticated source → persisted review.
+   Check null-category masks, explicit decisions, revision conflicts and expiry.
+3. Connect render → verification/issues → rendered-preview → confirm/export and
+   report. Re-edits must invalidate prior output; failed checks cannot export.
+4. Connect live WebSocket to P1's adapter, then test recorded `capture_events`
+   and zero-hint full-video analysis. Serve evaluation artifacts through P3.
+5. Use one trusted local HTTPS origin for laptop/phone and run the real staged
+   end-to-end/device matrix together. Keep incomplete requirements open.
 
-The supplied design-requirements document and original `Group Project/ps` folder
-remain unchanged. The proposal is reference only.
+Development setup: see `frontend/README.md`. API mode is `npm run dev`, proxying
+`/api/v1` to `http://127.0.0.1:8000` by default; `npm run dev:mock` only exercises
+fixtures. P3 should provide the backend start command, port, FFmpeg/model setup
+and trusted HTTPS instructions.

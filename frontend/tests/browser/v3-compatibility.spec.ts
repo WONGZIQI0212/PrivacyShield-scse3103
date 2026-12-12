@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { backend, sampleId, stagedVideo } from "./helpers";
+import { backend, sampleId } from "./helpers";
+import { previewVideo } from "../fixtures/previewVideo";
 test("unknown schema is rejected before opening review", async ({ page }) => {
   const state = await backend(page);
   state.incompatible = true;
@@ -92,13 +93,11 @@ test("invalid upload is rejected before a job can be created", async ({
 }) => {
   await backend(page);
   await page.goto("/");
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "notes.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("x"),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("x"),
+  });
   await expect(page.getByRole("alert")).toContainText("Choose MP4 or WebM");
   await expect(
     page.getByRole("button", { name: "Start analysis" }),
@@ -108,7 +107,7 @@ test("rendered preview inspection and explicit confirmation precede export", asy
   page,
 }) => {
   const state = await backend(page),
-    video = await stagedVideo(page);
+    video = previewVideo;
   state.job = {
     ...state.job,
     review_complete: true,

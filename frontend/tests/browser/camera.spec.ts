@@ -1,24 +1,7 @@
-import { expect, test as base } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { mediaTest as test } from "./mediaFixture";
 import { backend } from "./helpers";
-// Chrome's synthetic camera can disappear between contexts in one process on
-// Windows. Keep each lifecycle scenario in its own process, without retries.
-const test = base.extend({
-  context: async (
-    { playwright, browserName, launchOptions, channel, baseURL },
-    use,
-  ) => {
-    const browser = await playwright[browserName].launch({
-      ...launchOptions,
-      channel,
-    });
-    const context = await browser.newContext({ baseURL });
-    try {
-      await use(context);
-    } finally {
-      await browser.close();
-    }
-  },
-});
+
 test("camera uses contract-v3 live frames and releases tracks on navigation", async ({
   page,
 }) => {
@@ -142,6 +125,18 @@ test("recording keeps camera switching locked and uploads capture_events with de
   page,
 }) => {
   await backend(page);
+  await page.addInitScript(() => {
+    const NativeRecorder = window.MediaRecorder;
+    window.MediaRecorder = class extends NativeRecorder {
+      constructor(stream: MediaStream, options?: MediaRecorderOptions) {
+        super(stream, options);
+        (window as any).__encodedBytes = 0;
+        this.addEventListener("dataavailable", (event) => {
+          (window as any).__encodedBytes += event.data.size;
+        });
+      }
+    };
+  });
   let hello: any,
     multipart = "";
   await page.routeWebSocket("**/api/v1/live", (ws) =>
@@ -198,6 +193,11 @@ test("recording keeps camera switching locked and uploads capture_events with de
   await expect(
     page.getByRole("list", { name: "Recording risk hints" }),
   ).toContainText("PHONE · Score 0.80");
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__encodedBytes), {
+      timeout: 15000,
+    })
+    .toBeGreaterThan(1024);
   await page
     .getByRole("button", { name: "Stop recording", exact: true })
     .click();

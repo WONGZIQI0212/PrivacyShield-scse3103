@@ -102,7 +102,9 @@ npm run test:browser
 `test-results/` and `playwright-report/` are ignored.
 
 On 5 December 2026: **32 unit tests, 25 browser tests and production build passed**.
-The final recording-list change also passed the five camera browser tests.
+Camera tests use fresh browser processes and await encoded data. The output-gate
+test decodes a checked-in synthetic preview clip; its optional regeneration script
+is `node scripts/generate-preview-fixture.mjs` (installed Chrome required).
 Dependency audit reported zero known vulnerabilities with the locked packages.
 See [P2_HANDOFF.md](../docs/P2_HANDOFF.md) for the evidence and remaining real
 provider/device acceptance. Passing fixtures does not complete an R-ID or the
