@@ -1,0 +1,371 @@
+.camera-layout,
+.report-grid,
+.values-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.camera-layout {
+  grid-template-columns: minmax(0, 2.4fr) minmax(315px, 1fr);
+}
+.camera-layout .card {
+  padding: 18px;
+}
+.camera-layout h2,
+.lab-page h2,
+.report-grid h2,
+.camera-states {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.camera-layout h2 svg,
+.lab-page h2 svg,
+.report-grid h2 svg {
+  color: var(--pri);
+  width: 21px;
+}
+.camera-layout .camera-states {
+  color: #485f78;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 5px;
+}
+.camera-states strong {
+  color: var(--tx);
+}
+.cam {
+  aspect-ratio: 16/9;
+  max-height: 48dvh;
+  width: 100%;
+  margin: 14px 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, #203b50, #091728);
+  color: white;
+}
+.cam text {
+  font-size: clamp(18px, 2vw, 28px);
+}
+.camera-off,
+.empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+}
+.camera-off {
+  color: #bfd0df;
+  font-size: 14px;
+  padding: 12px;
+}
+.camera-off strong {
+  font-size: 18px;
+  color: white;
+}
+.camera-off svg,
+.empty svg:not(button svg) {
+  width: 36px;
+  height: 36px;
+  color: #52cbb7;
+}
+.camera-off svg {
+  margin-bottom: 6px;
+}
+.camera-feed .stop {
+  background: #ab313b;
+  color: white;
+}
+.camera-feed button.stop:hover {
+  background: #8a1e28;
+}
+.camera-feed .acts {
+  margin: 10px 0;
+}
+.monitor {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.monitor .signal,
+.monitor label,
+.monitor .mu,
+.recording-panel p {
+  display: block;
+  font-size: 13px;
+  color: var(--mu);
+  margin-top: 8px;
+}
+.monitor .signal {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f0f5f9;
+}
+.monitor select {
+  margin-top: 4px;
+  color: var(--tx);
+}
+.recording-panel {
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+  margin-top: 18px;
+}
+.recording-panel p.warning {
+  color: #993516;
+}
+.monitor .empty {
+  display: grid;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+}
+.alert-list {
+  list-style: none;
+  padding: 0;
+  max-height: 320px;
+  overflow: auto;
+}
+.alert-list li {
+  padding: 10px;
+  background: var(--wb);
+  color: white;
+  border-radius: 8px;
+  font-size: 13px;
+  margin: 6px 0;
+}
+dl {
+  margin: 12px 0;
+}
+dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--edge);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+dt {
+  color: var(--mu);
+}
+dd {
+  font-weight: 650;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.report-grid {
+  align-items: stretch;
+}
+.report-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 18px;
+  font-weight: 500;
+  color: var(--mu);
+  font-size: 14px;
+  gap: 16px;
+}
+.report-totals b {
+  display: block;
+  font-size: 30px;
+  color: var(--tx);
+  font-variant-numeric: tabular-nums;
+}
+.report-totals > div {
+  border-left: 3px solid #83d9c6;
+  padding-left: 14px;
+}
+.report-grid h2 {
+  margin-bottom: 16px;
+}
+.report-grid p,
+.report-grid li,
+.artifact p,
+.artifact li {
+  font-size: 14px;
+  color: var(--mu);
+}
+.meter {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.meter div {
+  height: 8px;
+  border-radius: 5px;
+  background: #edf2f6;
+  margin-top: 4px;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--pri);
+}
+.meter:nth-of-type(2) i {
+  background: #497ab7;
+}
+.meter:nth-of-type(3) i {
+  background: #d9972f;
+}
+.experiment-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 304px), 1fr));
+  padding: 0;
+  list-style: none;
+  gap: 14px;
+  margin: 20px 0 0;
+}
+.experiment-list li {
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  background: #fafcfe;
+  overflow-wrap: anywhere;
+}
+.experiment {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.experiment svg {
+  color: #81621b;
+  width: 20px;
+  flex: none;
+}
+.experiment.complete svg {
+  color: var(--pri);
+}
+.experiment.failed svg {
+  color: var(--er);
+}
+.experiment span {
+  display: block;
+  color: var(--mu);
+  font-size: 13px;
+  margin-top: 3px;
+}
+.experiment strong {
+  display: block;
+}
+.experiment strong:first-letter {
+  text-transform: uppercase;
+}
+.experiment-list button {
+  margin-top: 8px;
+  display: flex;
+}
+.artifact {
+  border-top: 1px solid var(--edge);
+  padding-top: 22px;
+  margin-top: 24px;
+  overflow-wrap: anywhere;
+}
+.artifact h2 {
+  font-size: 24px;
+}
+.artifact h3 {
+  margin: 24px 0 10px;
+}
+.artifact h4,
+.artifact h2 + p {
+  margin-top: 12px;
+}
+.artifact section {
+  min-width: 0;
+}
+.artifact code {
+  font-size: 13px;
+}
+.table-scroll {
+  overflow: auto;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  margin-top: 10px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  overflow-wrap: normal;
+}
+th,
+td,
+caption {
+  text-align: left;
+  padding: 10px 12px;
+}
+caption {
+  background: #f6f9fb;
+  color: var(--mu);
+}
+th {
+  background: #e8f5f3;
+  font-weight: 600;
+}
+tbody th,
+td {
+  background: white;
+  border-top: 1px solid var(--edge);
+  font-variant-numeric: tabular-nums;
+}
+tbody tr:hover > * {
+  background: #f2fbf9;
+}
+meter {
+  display: block;
+  accent-color: var(--pri);
+}
+@media (max-width: 1080px) {
+  .camera-layout {
+    grid-template-columns: minmax(0, 1fr) 305px;
+  }
+  .camera-layout .card {
+    padding: 14px;
+  }
+}
+@media (max-width: 880px) {
+  .camera-layout,
+  .values-grid {
+    grid-template-columns: 100%;
+  }
+  .cam {
+    max-height: none;
+  }
+  .report-totals {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .monitor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .report-grid,
+  .monitor {
+    grid-template-columns: 100%;
+  }
+  .camera-off {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .camera-off strong {
+    font-size: 15px;
+  }
+  .camera-off svg {
+    max-height: 24px;
+  }
+  .camera-feed .acts button {
+    flex: 1;
+    padding: 6px;
+    font-size: 13px;
+    min-width: 42%;
+  }
+  .report-totals {
+    font-size: 13px;
+  }
+  .camera-layout .camera-states {
+    font-size: 12px;
+  }
+}
