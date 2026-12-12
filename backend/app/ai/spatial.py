@@ -45,20 +45,29 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
     for li, line in enumerate(lines):
         for ti, token in enumerate(line):
             word = normalize(token.text)
-            if any(word.startswith(label) for label in labels) and ti + 1 < len(line):
-                values = line[ti + 1:]
-                gap = values[0].box.x - (token.box.x + token.box.width)
-                if gap <= 4 * h:
-                    candidates.append(_candidate(values, lines, li, token, max(0, gap) / h))
-                continue
             if any(word.startswith(label) for label in labels):
-                if ":" in token.text:
-                    tail = token.text.split(":", 1)[1].strip()
-                    if tail:
-                        base = _candidate([token], lines, li, token, 0)
-                        candidates.append(Candidate([token], tail, token.text.split(":", 1)[0] + " " + base.context_text,
-                                                    token.box, token.confidence, 0, True))
-                        continue
+                # A label box can also contain the beginning of a value. Keep
+                # that whole box for review even when OCR splits the rest.
+                prefix, _, tail = token.text.partition(":")
+                values = []
+                previous = token
+                for other in line[ti + 1:]:
+                    gap = other.box.x - (previous.box.x + previous.box.width)
+                    if gap > 4 * h or any(normalize(other.text).startswith(label) for label in labels):
+                        break
+                    values.append(other)
+                    previous = other
+                if tail.strip():
+                    base = _candidate([token, *values], lines, li, token, 0)
+                    value = " ".join([tail.strip(), *(v.text for v in values)])
+                    candidates.append(Candidate(base.tokens, value, prefix + " " + base.context_text,
+                                                base.box, base.confidence, 0, True))
+                    continue
+                if ti + 1 < len(line):
+                    if values:
+                        gap = values[0].box.x - (token.box.x + token.box.width)
+                        candidates.append(_candidate(values, lines, li, token, max(0, gap) / h))
+                    continue
                 if li + 1 < len(lines):
                     nxt = lines[li + 1]
                     vertical = min(t.box.y for t in nxt) - (token.box.y + token.box.height)
