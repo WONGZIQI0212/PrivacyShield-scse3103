@@ -1,3 +1,26 @@
+import { Category, Loading } from "./UI";
+import {
+  MousePointer2,
+  SquareDashed,
+  ListPlus,
+  Trash2,
+  Undo2,
+  Redo2,
+  CircleX,
+  Play,
+  Pause,
+  Save,
+  CheckCheck,
+  PanelsTopLeft,
+  Layers,
+  Check,
+  TriangleAlert,
+  ScanLine,
+  Timer,
+  SlidersHorizontal,
+  FileVideo,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { api, ApiFail, errText, expired, MOCK, sourceUrl } from "./api";
@@ -27,6 +50,8 @@ type Drag = {
   orig: Box;
   changed: boolean;
 } | null;
+const countLabel = (n: number, label: string) =>
+  `${n} ${label}${n === 1 ? "" : "s"}`;
 const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 const labels: Record<Job["status"], string> = {
   queued: "Queued",
@@ -69,6 +94,7 @@ export default function Studio({
     [filter, setFilter] = useState("all"),
     [preview, setPreview] = useState(false);
   const stage = useRef<HTMLDivElement>(null),
+    intervalSection = useRef<HTMLDetailsElement>(null),
     maskSection = useRef<HTMLDetailsElement>(null),
     outputSection = useRef<HTMLDetailsElement>(null),
     vref = useRef<HTMLVideoElement>(null),
@@ -145,6 +171,12 @@ export default function Studio({
     job = ed?.job,
     draft = ed?.draft,
     dirty = !!ed?.dirty;
+  useEffect(() => {
+    if (msg !== "Saved." && msg !== "Review marked complete by the server.")
+      return;
+    const timer = setTimeout(() => setMsg(""), 4000);
+    return () => clearTimeout(timer);
+  }, [msg]);
   const activeMaskId = draft?.masks.some((mask) => mask.mask_id === sel)
     ? sel
     : null;
@@ -299,12 +331,13 @@ export default function Studio({
     return (
       <div className="page">
         <div className="card">
-          <p
-            role={loadError ? "alert" : "status"}
-            className={loadError ? "err" : ""}
-          >
-            {loadError || "Loading job…"}
-          </p>
+          {loadError ? (
+            <p role="alert" className="err">
+              {loadError}
+            </p>
+          ) : (
+            <Loading>Loading job…</Loading>
+          )}
           {!locked && loadError && (
             <button onClick={() => setRetry((n) => n + 1)}>
               Retry loading
@@ -510,6 +543,18 @@ export default function Studio({
         ? !draft.decisions.some((r) => r.detection_id === d.detection_id)
         : d.category === filter;
   const reviewItems = remaining(job, draft);
+  const pendingMasks = masks.filter(
+    (m) => m.review_status === "unreviewed",
+  ).length;
+  const pendingIntervals = job.review_intervals.filter(
+    (r) => !draft.resolved.includes(r.interval_id),
+  ).length;
+  const pendingDetections = reviewItems - pendingMasks - pendingIntervals;
+  const visibleSources = new Set(
+    masks
+      .filter((m) => t >= m.start_ms && t < m.end_ms)
+      .map((m) => m.source_detection_id),
+  );
   return (
     <>
       <div className="workflow-shell">
@@ -518,14 +563,22 @@ export default function Studio({
         />
       </div>
       <div className="job-strip" role="status">
+        <PanelsTopLeft aria-hidden size={16} />
         <strong>{labels[job.status]}</strong> · Revision {job.revision} ·{" "}
-        {reviewItems} review items ·{" "}
         {saving ? "Saving…" : dirty ? "Unsaved changes" : "Saved"}
         {V && ` · ${V.width}×${V.height} · ${sec(V.duration_ms)}`}
       </div>
       {(loadError || msg) && (
-        <div className="notice" role="status">
+        <div className={loadError ? "notice" : "toast"} role="status">
           {loadError || msg}
+          {!loadError && (
+            <button
+              aria-label="Dismiss notification"
+              onClick={() => setMsg("")}
+            >
+              <X />
+            </button>
+          )}
           {loadError && !locked && (
             <button onClick={() => setRetry((n) => n + 1)}>
               Retry loading (discard draft)
@@ -600,7 +653,8 @@ export default function Studio({
               {job.detections
                 .filter(
                   (d) =>
-                    d.category === "UNCERTAIN" &&
+                    d.category !== "NON_SENSITIVE" &&
+                    !visibleSources.has(d.detection_id) &&
                     t >= d.start_ms &&
                     t < d.end_ms &&
                     !draft.decisions.some(
@@ -613,9 +667,18 @@ export default function Studio({
                   const b = toDisplay(d.box, st);
                   return (
                     <g key={d.detection_id}>
-                      <rect {...b} className="unc" />
+                      <rect
+                        {...b}
+                        className={
+                          d.category === "UNCERTAIN"
+                            ? "unc"
+                            : "candidate " + d.category
+                        }
+                      />
                       <text x={b.x + 4} y={Math.max(14, b.y - 5)}>
-                        ! UNCERTAIN
+                        {d.category === "UNCERTAIN"
+                          ? "! UNCERTAIN"
+                          : d.category}
                       </text>
                     </g>
                   );
@@ -670,7 +733,17 @@ export default function Studio({
                   );
               }}
             >
-              {playing ? "Pause" : "Play"}
+              {playing ? (
+                <>
+                  <Pause />
+                  Pause
+                </>
+              ) : (
+                <>
+                  <Play />
+                  Play
+                </>
+              )}
             </button>
             <span className="tab">
               {sec(t)} / {sec(dur)}
@@ -685,36 +758,38 @@ export default function Studio({
               onChange={(e) => seek(+e.target.value)}
             />
           </div>
-          <label>
-            <input
-              type="checkbox"
-              checked={preview}
-              onChange={(e) => setPreview(e.target.checked)}
-            />{" "}
-            Solid coverage preview
-          </label>
-          <p className="mu">
-            Outlines show source regions. Coverage preview uses solid fill for
-            every style; actual blur/pixelation and final protection require the
-            backend render.
-          </p>
-          <details className="coverage-detail">
-            <summary>Analysis coverage</summary>
-            <p>
-              With candidates: {job.analysis.completed_with_candidates} · Empty:{" "}
-              {job.analysis.completed_empty} · Low quality:{" "}
-              {job.analysis.low_quality} · Skipped: {job.analysis.skipped} ·
-              Failed: {job.analysis.failed} · Rules fallback:{" "}
-              {job.analysis.rules_fallback} · Unscanned intervals:{" "}
-              {job.analysis.unscanned_intervals}
-            </p>
-            {job.analysis.warnings.length > 0 && (
-              <p className="warning">{job.analysis.warnings.join(", ")}</p>
-            )}
-            <p className="mu">
-              Empty or skipped scans are not proof that the video is clear.
-            </p>
-          </details>
+          <div className="preview-options">
+            <label>
+              <input
+                type="checkbox"
+                checked={preview}
+                onChange={(e) => setPreview(e.target.checked)}
+              />{" "}
+              Solid coverage preview
+            </label>
+            <details className="coverage-detail">
+              <summary>Analysis coverage</summary>
+              <p className="mu">
+                Outlines show source regions. Solid fill approximates all
+                styles. Inspect the rendered video for actual blur, pixelation
+                and coverage.
+              </p>
+              <p>
+                With candidates: {job.analysis.completed_with_candidates} ·
+                Empty: {job.analysis.completed_empty} · Low quality:{" "}
+                {job.analysis.low_quality} · Skipped: {job.analysis.skipped} ·
+                Failed: {job.analysis.failed} · Rules fallback:{" "}
+                {job.analysis.rules_fallback} · Unscanned intervals:{" "}
+                {job.analysis.unscanned_intervals}
+              </p>
+              {job.analysis.warnings.length > 0 && (
+                <p className="warning">{job.analysis.warnings.join(", ")}</p>
+              )}
+              <p className="mu">
+                Empty or skipped scans are not proof that the video is clear.
+              </p>
+            </details>
+          </div>
         </main>
         <aside className="panel studio-tools" aria-label="Tools">
           <h2>Tools</h2>
@@ -727,22 +802,25 @@ export default function Studio({
               aria-pressed={tool === "select"}
               onClick={() => setTool("select")}
             >
+              <MousePointer2 aria-hidden />
               Select / move
             </button>
             <button
               aria-pressed={tool === "add"}
               onClick={() => setTool("add")}
             >
+              <SquareDashed aria-hidden />
               Add mask
             </button>
-            <button onClick={addNumeric}>Add mask at playhead</button>
+            <button onClick={addNumeric}>
+              <ListPlus aria-hidden />
+              Add mask at playhead
+            </button>
             <button disabled={!cur} onClick={remove}>
+              <Trash2 aria-hidden />
               Delete mask
             </button>
-            <p className="mu">
-              Drag to move or resize. Numeric controls and keyframe actions are
-              keyboard accessible.
-            </p>
+
             <button
               disabled={!ed.past.length || saving}
               onClick={() => {
@@ -750,6 +828,7 @@ export default function Studio({
                 refresh();
               }}
             >
+              <Undo2 aria-hidden />
               Undo
             </button>
             <button
@@ -759,6 +838,7 @@ export default function Studio({
                 refresh();
               }}
             >
+              <Redo2 aria-hidden />
               Redo
             </button>
           </fieldset>
@@ -766,23 +846,46 @@ export default function Studio({
             disabled={locked || saving}
             onClick={() => setCancelAsk(true)}
           >
+            <CircleX aria-hidden />
             Cancel job
           </button>
         </aside>
         <section className="panel tl" aria-label="Timeline">
-          <h2>Timeline</h2>
+          <div className="track-title">
+            <h2>
+              <Layers />
+              Timeline
+            </h2>
+            <small>
+              Drag to move or resize masks. Use Mask settings for numeric edits.
+            </small>
+          </div>
           <div className="rows">
             <div className="row">
               <span className="head">Video</span>
-              <i className="bar vid" style={{ left: 0, width: "100%" }} />
+              <button
+                className="bar vid"
+                aria-label="Seek on timeline"
+                onClick={(e) => {
+                  const bounds = e.currentTarget.getBoundingClientRect();
+                  seek(
+                    e.detail
+                      ? ((e.clientX - bounds.left) / bounds.width) * dur
+                      : 0,
+                  );
+                }}
+              >
+                {[0, 0.25, 0.5, 0.75, 1].map((p) => (
+                  <span key={p}>{sec(p * dur)}</span>
+                ))}
+              </button>
             </div>
             {masks.map((m) => (
               <div className="row" key={m.mask_id}>
-                <span className="head">
-                  {m.category ?? "UNCERTAIN"} {m.mask_id.slice(0, 4)}
-                </span>
+                <span className="head">{m.category ?? "UNCERTAIN"}</span>
                 <button
                   className={`bar ${m.category ?? "warn"}${m.mask_id === sel ? " on" : ""}`}
+                  title={`${m.keyframes.length} keyframes · ${sec(m.start_ms)} to ${sec(m.end_ms)}`}
                   aria-label={`${m.category ?? "Uncertain"} mask ${sec(m.start_ms)} to ${sec(m.end_ms)}`}
                   style={{
                     left: `${(m.start_ms / dur) * 100}%`,
@@ -793,27 +896,58 @@ export default function Studio({
                     seek(m.start_ms);
                   }}
                 >
-                  ◆{m.keyframes.length}
+                  {m.keyframes.map((k) => (
+                    <i
+                      key={k.time_ms}
+                      className="diamond"
+                      title={sec(k.time_ms)}
+                      style={{
+                        left: `${(100 * (k.time_ms - m.start_ms)) / (m.end_ms - m.start_ms)}%`,
+                      }}
+                    />
+                  ))}
+                  <span className="key-count">
+                    {m.keyframes.length}{" "}
+                    {m.keyframes.length === 1 ? "keyframe" : "keyframes"}
+                  </span>
                 </button>
               </div>
             ))}
-            <div className="row">
-              <span className="head">Review</span>
-              {job.review_intervals.map((r) => (
+            {job.review_intervals.map((r) => (
+              <div className="row" key={r.interval_id}>
+                <span className="head">
+                  {r.reason === "tracking_gap" ? "Tracking gap" : "Review"}
+                </span>
                 <button
-                  key={r.interval_id}
-                  className="bar warn"
+                  className={
+                    "bar warn interval" +
+                    (draft.resolved.includes(r.interval_id) ? " resolved" : "")
+                  }
+                  title={r.reason.replaceAll("_", " ")}
                   aria-label={`${r.reason} ${sec(r.start_ms)}`}
                   style={{
                     left: `${(r.start_ms / dur) * 100}%`,
                     width: `${((r.end_ms - r.start_ms) / dur) * 100}%`,
                   }}
-                  onClick={() => seek(r.start_ms)}
+                  onClick={() => {
+                    seek(r.start_ms);
+                    if (intervalSection.current) {
+                      intervalSection.current.open = true;
+                      intervalSection.current.scrollIntoView({
+                        block: "nearest",
+                      });
+                    }
+                  }}
                 >
-                  {draft.resolved.includes(r.interval_id) ? "✓" : "!"}
+                  {draft.resolved.includes(r.interval_id) ? (
+                    <Check />
+                  ) : (
+                    <TriangleAlert />
+                  )}{" "}
+                  {r.reason.replaceAll("_", " ")}
                 </button>
-              ))}
-            </div>
+              </div>
+            ))}
             <div
               className="play"
               style={{ left: `calc(90px + (100% - 90px) * ${t / dur})` }}
@@ -822,10 +956,13 @@ export default function Studio({
         </section>
         <aside className="panel review-panel" aria-label="Review">
           <div className="review-actions">
-            <h2>Review</h2>
+            <h2>
+              <ScanLine /> Review <span>{reviewItems} left</span>
+            </h2>
             <p className="mu">
-              {reviewItems} {reviewItems === 1 ? "item" : "items"} remaining ·{" "}
-              {saving ? "Working…" : dirty ? "Unsaved edits" : "Saved"}
+              {countLabel(pendingDetections, "detection")} ·{" "}
+              {countLabel(pendingMasks, "mask")} ·{" "}
+              {countLabel(pendingIntervals, "interval")}
             </p>
             <div className="acts" role="group" aria-label="Review actions">
               <button
@@ -833,6 +970,7 @@ export default function Studio({
                 disabled={!dirty || saving || !editable}
                 onClick={() => void save(false)}
               >
+                <Save aria-hidden />
                 Save
               </button>
               <button
@@ -846,13 +984,18 @@ export default function Studio({
                 }
                 onClick={() => void save(true)}
               >
+                <CheckCheck aria-hidden />
                 Mark review complete
               </button>
             </div>
             {editable && !job.review_complete && (
               <p className="mu">
                 {reviewItems > 0
-                  ? "Review the remaining items to continue."
+                  ? pendingDetections
+                    ? "Accept or dismiss each detection."
+                    : pendingIntervals
+                      ? "Check each open interval on the timeline."
+                      : "Review unconfirmed masks in Mask settings."
                   : dirty
                     ? "Save your edits before completing review."
                     : "Mark review complete to enable rendering."}
@@ -862,6 +1005,7 @@ export default function Studio({
           <div className="review-sections">
             <details className="inspector-section" open>
               <summary aria-label="Detections">
+                <ScanLine />
                 Detections <span>{job.detections.length}</span>
               </summary>
               <p className="mu">
@@ -899,7 +1043,10 @@ export default function Studio({
                       mask?.review_status ??
                       d.review_status;
                   return (
-                    <li key={d.detection_id}>
+                    <li
+                      key={d.detection_id}
+                      className={mask && mask.mask_id === sel ? "selected" : ""}
+                    >
                       <button
                         className="item"
                         onClick={() => {
@@ -907,7 +1054,12 @@ export default function Studio({
                           setSel(mask?.mask_id ?? null);
                         }}
                       >
-                        <b>{d.category}</b> {sec(d.start_ms)}–{sec(d.end_ms)} ·
+                        <span className="item-title">
+                          <Category name={d.category} />
+                          <small>
+                            {sec(d.start_ms)}–{sec(d.end_ms)}
+                          </small>
+                        </span>
                         Score {d.confidence.toFixed(2)} {d.text_preview}
                         <br />
                         <small>
@@ -994,17 +1146,10 @@ export default function Studio({
                 })}
               </ul>
             </details>
-            <details className="inspector-section">
+            <details className="inspector-section" ref={intervalSection}>
               <summary>
-                Review intervals{" "}
-                <span>
-                  {
-                    job.review_intervals.filter(
-                      (r) => !draft.resolved.includes(r.interval_id),
-                    ).length
-                  }{" "}
-                  open
-                </span>
+                <Timer />
+                Review intervals <span>{pendingIntervals} open</span>
               </summary>
               {!job.review_intervals.length && (
                 <p className="mu">No review intervals.</p>
@@ -1039,6 +1184,7 @@ export default function Studio({
             </details>
             <details className="inspector-section" ref={maskSection}>
               <summary>
+                <SlidersHorizontal />
                 Mask settings <span>{masks.length}</span>
               </summary>
               {masks.length > 0 && (
@@ -1060,102 +1206,107 @@ export default function Studio({
               {cur && curBox && (
                 <fieldset disabled={!editable}>
                   <legend>Selected mask</legend>
-                  {(["x", "y", "width", "height"] as const).map((k) => (
-                    <label key={k}>
-                      {k}
+                  <div className="property-grid">
+                    {(["x", "y", "width", "height"] as const).map((k) => (
+                      <label key={k}>
+                        {k}
+                        <input
+                          type="number"
+                          step={1}
+                          value={curBox[k]}
+                          onChange={(e) => {
+                            const value = Number(e.target.value);
+                            if (Number.isFinite(value))
+                              upd(cur.mask_id, (m) =>
+                                setBoxAt(
+                                  m,
+                                  t,
+                                  clipBox(
+                                    { ...curBox, [k]: value },
+                                    st.vw,
+                                    st.vh,
+                                  ),
+                                ),
+                              );
+                          }}
+                        />
+                      </label>
+                    ))}
+                    <label>
+                      start ms
                       <input
                         type="number"
                         step={1}
-                        value={curBox[k]}
-                        onChange={(e) => {
-                          const value = Number(e.target.value);
-                          if (Number.isFinite(value))
-                            upd(cur.mask_id, (m) =>
-                              setBoxAt(
-                                m,
-                                t,
-                                clipBox(
-                                  { ...curBox, [k]: value },
-                                  st.vw,
-                                  st.vh,
-                                ),
-                              ),
-                            );
-                        }}
+                        value={cur.start_ms}
+                        onChange={(e) =>
+                          retime(cur, "start_ms", +e.target.value)
+                        }
                       />
                     </label>
-                  ))}
-                  <label>
-                    start ms
-                    <input
-                      type="number"
-                      step={1}
-                      value={cur.start_ms}
-                      onChange={(e) => retime(cur, "start_ms", +e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    end ms
-                    <input
-                      type="number"
-                      step={1}
-                      value={cur.end_ms}
-                      onChange={(e) => retime(cur, "end_ms", +e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    style
-                    <select
-                      value={cur.style}
-                      onChange={(e) =>
-                        upd(cur.mask_id, (m) => ({
-                          ...m,
-                          style: e.target.value as Mask["style"],
-                          strength: e.target.value === "solid" ? 1 : m.strength,
-                        }))
-                      }
-                    >
-                      <option value="solid">Solid</option>
-                      <option value="blur">Blur</option>
-                      <option value="pixelate">Pixelate</option>
-                    </select>
-                  </label>
-                  <label>
-                    strength (1–10)
-                    <input
-                      type="number"
-                      min={1}
-                      max={10}
-                      step={1}
-                      disabled={cur.style === "solid"}
-                      value={cur.strength}
-                      onChange={(e) =>
-                        upd(cur.mask_id, (m) => ({
-                          ...m,
-                          strength: +e.target.value,
-                        }))
-                      }
-                    />
-                  </label>
-                  <label>
-                    type
-                    <select
-                      value={cur.category ?? ""}
-                      onChange={(e) =>
-                        upd(cur.mask_id, (m) => ({
-                          ...m,
-                          category: (e.target.value ||
-                            null) as Mask["category"],
-                          proposed_category: (e.target.value ||
-                            null) as Mask["category"],
-                        }))
-                      }
-                    >
-                      <option value="">UNCERTAIN / unresolved</option>
-                      <option>PHONE</option>
-                      <option>ADDRESS</option>
-                    </select>
-                  </label>
+                    <label>
+                      end ms
+                      <input
+                        type="number"
+                        step={1}
+                        value={cur.end_ms}
+                        onChange={(e) => retime(cur, "end_ms", +e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      style
+                      <select
+                        value={cur.style}
+                        onChange={(e) =>
+                          upd(cur.mask_id, (m) => ({
+                            ...m,
+                            style: e.target.value as Mask["style"],
+                            strength:
+                              e.target.value === "solid" ? 1 : m.strength,
+                          }))
+                        }
+                      >
+                        <option value="solid">Solid</option>
+                        <option value="blur">Blur</option>
+                        <option value="pixelate">Pixelate</option>
+                      </select>
+                    </label>
+                    <label>
+                      strength (1–10)
+                      <input
+                        type="number"
+                        min={1}
+                        max={10}
+                        step={1}
+                        disabled={cur.style === "solid"}
+                        value={cur.strength}
+                        onChange={(e) =>
+                          upd(cur.mask_id, (m) => ({
+                            ...m,
+                            strength: +e.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      type
+                      <select
+                        value={cur.category ?? ""}
+                        onChange={(e) =>
+                          upd(cur.mask_id, (m) => ({
+                            ...m,
+                            category: (e.target.value ||
+                              null) as Mask["category"],
+                            proposed_category: (e.target.value ||
+                              null) as Mask["category"],
+                          }))
+                        }
+                      >
+                        <option value="">UNCERTAIN / unresolved</option>
+                        <option>PHONE</option>
+                        <option>ADDRESS</option>
+                      </select>
+                    </label>
+                  </div>
                   <h3>Keyframes</h3>
                   <button
                     onClick={() => {
@@ -1226,6 +1377,7 @@ export default function Studio({
             </details>
             <details className="inspector-section" ref={outputSection}>
               <summary>
+                <FileVideo />
                 Output{" "}
                 <span>{job.verification.status.replaceAll("_", " ")}</span>
               </summary>

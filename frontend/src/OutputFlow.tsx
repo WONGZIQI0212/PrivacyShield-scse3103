@@ -1,3 +1,4 @@
+import { Download, Film, CheckCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, errText, MOCK, previewUrl, exportUrl } from "./api";
 import { canConfirm, canExport } from "./reviewModel";
@@ -170,6 +171,7 @@ export default function OutputFlow({
         }
         onClick={() => void act(() => api.render(job.job_id, job.revision))}
       >
+        <Film />
         Render
       </button>
       {MOCK && (
@@ -233,6 +235,7 @@ export default function OutputFlow({
               void act(() => api.confirm(job.job_id, job.revision))
             }
           >
+            <CheckCheck />
             Confirm reviewed output
           </button>
         </div>
@@ -240,6 +243,7 @@ export default function OutputFlow({
       {canExport(job) && !dirty && !MOCK && (
         <p>
           <a className="btn" href={exportUrl(job.job_id)} download>
+            <Download />
             Download protected video
           </a>
           <br />
