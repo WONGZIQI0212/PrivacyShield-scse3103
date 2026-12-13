@@ -9,10 +9,13 @@ The experiment asks whether context can distinguish a Malaysian telephone number
 Use 64-bit Python 3.11 or 3.12, Node 22.12 or newer and PowerShell. Run from a checkout of this revision. Dependencies download during initial setup. Leave room for Python packages, the frontend and temporary video files. A near-limit upload can require two temporary copies.
 
 ```powershell
-git clone --branch p3/design-dec21 https://github.com/WONGZIQI0212/PrivacyShield-scse3103.git
+git clone https://github.com/WONGZIQI0212/PrivacyShield-scse3103.git
 Set-Location PrivacyShield-scse3103
+git switch --detach f8a61c49b092ad35aef2f6cd0eb1dde4022e1bdc
 .\scripts\setup.ps1
 ```
+
+The checkout pins the [13 December demonstration](https://github.com/WONGZIQI0212/PrivacyShield-scse3103/tree/f8a61c49b092ad35aef2f6cd0eb1dde4022e1bdc) so the test inputs and dependencies stay reproducible as development continues. The application code matches the [tested Studio integration](CHECKS.md). For ongoing development, use `git switch main` before creating your own branch.
 
 Setup defaults to the Python 3.11 launcher when creating a virtual environment. To select 3.12 on a new checkout use `.\scripts\setup.ps1 -Python (py -3.12 -c "import sys; print(sys.executable)")`. For an already provisioned environment, `-UseInstalled` skips dependency installation. Setup puts the project in `.venv`, caches packaged RapidOCR weights under `models/` and trains the shared classifier on fictitious rows. It does not overwrite the evaluation registry.
 

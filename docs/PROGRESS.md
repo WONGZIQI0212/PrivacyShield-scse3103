@@ -66,7 +66,7 @@ The 27 functional requirements divide into 10 AI/evaluation, 6 client and 11 pro
 
 ## Repeat the review
 
-From the repository root, run `git fetch origin --tags` then `python scripts/progress.py --ref origin/p3/design-dec21 --since e523813` to review P3 changes against the integrated P2 revision. The default command `python scripts/progress.py` reads the fetched main revision. Use `--since <last-reviewed-commit>` for later reviews or `--ref HEAD` for a local commit. Uncommitted work, private datasets, Jira and submission receipts need separate evidence. File counts never close a requirement automatically.
+From the repository root, run `git fetch origin --tags` then `python scripts/progress.py --ref f8a61c4 --since e523813` to review the P3 demonstration against the integrated P2 revision. Run `python scripts/progress.py --ref origin/main --since f8a61c4` to see subsequent changes on main. Use `--ref HEAD` for a local commit. Uncommitted work, private datasets, Jira and submission receipts need separate evidence. File counts never close a requirement automatically.
 
 | Review date | Revision | Evidence and decision | Next owner |
 |---|---|---|---|
