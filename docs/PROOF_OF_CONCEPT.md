@@ -9,7 +9,7 @@ The experiment asks whether context can distinguish a Malaysian telephone number
 Use 64-bit Python 3.11 or 3.12, Node 22.12 or newer and PowerShell. Run from a checkout of this revision. Dependencies download during initial setup. Leave room for Python packages, the frontend and temporary video files. A near-limit upload can require two temporary copies.
 
 ```powershell
-git clone --branch codex/p3-design-dec21 https://github.com/WONGZIQI0212/PrivacyShield-scse3103.git
+git clone --branch p3/design-dec21 https://github.com/WONGZIQI0212/PrivacyShield-scse3103.git
 Set-Location PrivacyShield-scse3103
 .\scripts\setup.ps1
 ```
