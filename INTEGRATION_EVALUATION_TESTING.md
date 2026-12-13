@@ -1,5 +1,7 @@
 # Integration, evaluation, testing and final release
 
+**Design checkpoint, 13 December 2026.** The [P3 handoff](docs/P3_HANDOFF.md) maps implemented routes to tests. See [observed results](docs/CHECKS.md) and [commit evidence](docs/CONTRIBUTIONS.md). The staged upload and review checks cover part of the matrix. Full release acceptance remains open.
+
 This plan binds every Mandatory Requirement to an owner, implementation, interface, test and measurable acceptance result. Fixtures and mocks unblock independent work; only tests with real engines, actual exported video and real dashboard data satisfy the one PrivacyShield Final Release gate. Checkpoints below order engineering work and never define reduced product versions.
 
 ## Common foundation and dependency-aware sequence
