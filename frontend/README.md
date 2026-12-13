@@ -25,8 +25,7 @@ results. No sample/private footage is bundled. Refreshing loses fixture jobs.
 
 For a real provider, use `npm run dev`. Vite proxies `/api/v1` (HTTP and WebSocket)
 to `http://127.0.0.1:8000`. Override `VITE_API_TARGET` in an ignored
-`.env.local` if needed. The P3 API is absent from this checkout, so starting Vite
-alone does not create a working analysis service. Stop Vite with Ctrl+C.
+`.env.local` if needed. Start the [P3 Design API](../docs/PROOF_OF_CONCEPT.md) from the repository root before uploading. Keep port 5173 for the local origin check. Stop Vite with Ctrl+C.
 
 ## Production shell and phone
 

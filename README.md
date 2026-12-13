@@ -1,15 +1,19 @@
-# PrivacyShield — implementation-ready agent pack
+# PrivacyShield — SCSE3103 Project Design
 
-**Project:** PrivacyShield — Intelligent Video Privacy Protection and Verification System. **Team:** 404SleepNotFound, SCSE3103 Cognitive Computing, Semester 1 2026/27. This pack specifies a system to be built; it does not contain the application or claim tested results.
+**404SleepNotFound / Semester 1, 2026/27 / Design milestone, 21 December 2026**
+
+A student can upload a staged MP4 or WebM, wait for local OCR, inspect suggested phone and address masks, make a correction and reload the saved review. This branch connects the existing P1 engine to the P2 studio using the P3 FastAPI service. The original clip remains unprotected. The Design build blocks rendering and export.
+
+**Start with the [runnable proof of concept](docs/PROOF_OF_CONCEPT.md).** It generates its own fictitious clips. The [P3 handoff](docs/P3_HANDOFF.md) describes the API, tests and remaining integration work. See [documentation index](docs/INDEX.md) for the design record and [checklist](docs/P3_CHECKLIST.md) for deadlines.
 
 ## Start here
 
-1. Put these eight files at the root of the shared repository. Every coding agent reads `README.md`, `REQUIREMENTS.md`, `AGENTS.md`, `CONTRACTS.md`, and `INTEGRATION_EVALUATION_TESTING.md`, then its own `P1.md`, `P2.md`, or `P3.md`.
-2. Member P3 creates the common skeleton, contract schemas, development fixtures, local-session mechanism, and Windows setup scripts first. Member P1 begins against the Python contracts and staged frames; member P2 begins against contract fixtures. Coordinate contract v3 changes across affected modules before real integration.
+1. Read [requirements](REQUIREMENTS.md), [contracts](CONTRACTS.md) and the [integration and testing plan](INTEGRATION_EVALUATION_TESTING.md). These describe the full intended system. [AGENTS.md](AGENTS.md) records coding conventions.
+2. Review [P1](P1.md), [P2](P2.md) and [P3](P3.md) for responsibilities. Coordinate changes across the Python models, OpenAPI, fixtures, browser validators and tests.
 3. Integrate at the checkpoints in `INTEGRATION_EVALUATION_TESTING.md`. These are work-order milestones, not separate product versions. Never invent a competing contract or classifier.
 4. **Mandatory Requirements** are R01–R27 and N01–N08. All must be implemented, integrated and tested for the **one PrivacyShield Final Release**. R90 and R91 are the only optional extensions. **P1, P2 and P3 identify team members exclusively**, not requirement priorities.
 
-## Scope and six modules
+## Target scope and six modules
 
 The app protects **Malaysian phone numbers and personal addresses** in uploaded or browser-recorded video, using English and Bahasa Melayu context. It detects these in sampled desktop and phone camera frames and displays live warnings. A local laptop CPU runs all AI and video processing. A phone PWA is a client and needs a connection to that laptop. Its camera preview remains unmasked.
 
@@ -37,50 +41,28 @@ flowchart LR
   Export --> Lab
 ```
 
-## Agreed stack and repository layout
+## Code map
 
-Use React, TypeScript, Vite, Tailwind CSS, shadcn/ui, HTML5 Video, Canvas, Konva.js, PWA APIs, `getUserMedia`, `MediaRecorder`, WebSocket; Python, FastAPI, SQLite, OpenCV, FFmpeg, one bounded CPU worker; EasyOCR CPU, RapidOCR with ONNX Runtime CPU, scikit-learn TF-IDF/Logistic Regression and JSON rules; pytest and Playwright. Pin compatible versions after a clean Windows install, record licences/model provenance, and cache both OCR engines before the offline demo. Target machines have no dedicated GPU; member P1 has Intel Iris Xe integrated graphics, which is not an inference requirement.
+| Directory | Responsibility |
+| --- | --- |
+| [backend/app/ai](backend/app/ai) | P1 OCR, rules, spatial grouping, training and hybrid inference |
+| [backend/app/main.py](backend/app/main.py), [api](backend/app/api) | P3 session, health, jobs, media, saved review, sampled camera and pending results |
+| [backend/app/video](backend/app/video), [storage](backend/app/storage) | P3 FFmpeg libraries via PyAV, bounded job worker and SQLite snapshots |
+| [frontend/src](frontend/src) | P2 React, TypeScript, Vite, CSS and SVG studio, camera and dashboard |
+| [shared](shared) | OpenAPI, WebSocket input schemas and sanitized provider fixture |
+| [evaluation](evaluation) | Synthetic data generation, labels and experiment tooling |
+| [scripts](scripts) | Local setup, tests and demonstrations |
 
-```text
-PrivacyShield/
-  README.md REQUIREMENTS.md AGENTS.md P1.md P2.md P3.md
-  CONTRACTS.md INTEGRATION_EVALUATION_TESTING.md
-  backend/
-    app/api/             # P3: REST, WebSocket, schemas, access control
-    app/ai/              # P1: OCR, preprocessing, rules, spatial, ML, fusion
-    app/video/           # P3: ingest, sampling, tracks, render, verification
-    app/storage/         # P3: SQLite and local job files
-    tests/               # P1 owns AI tests; P3 owns API/video tests
-  frontend/
-    src/features/camera/ # P2: M1
-    src/features/studio/ # P2: M4
-    src/features/lab/    # P2: M6 presentation
-    src/lib/api/         # P2: validated client
-    tests/               # P2: UI/browser tests
-  shared/contracts/      # P3 maintains OpenAPI/JSON schema
-  shared/fixtures/       # sanitized contract fixtures
-  evaluation/            # P1: generator, labels, splits, experiments, artifacts
-  docs/                  # technical decisions, licences, model/data cards
-  scripts/               # P3: Windows setup/run/test/cleanup
-```
+## Windows quick start
 
-## Windows-first start
-
-P3 delivers `scripts/setup.ps1`, `scripts/run-backend.ps1`, `scripts/run-frontend.ps1`, `scripts/test.ps1`, and `scripts/cache-models.ps1`. They use pinned manifests and report missing Python/Node/FFmpeg. Target Python 3.11 and a supported Node LTS; verify compatibility. Setup creates an environment, installs packages, migrates SQLite, checks FFmpeg, downloads both licensed OCR weights once, and records checksums/versions. Backend and Vite development servers run on localhost with a proxy. The packaged demo serves frontend and API from one trusted local HTTPS origin. Test the actual phone trust/camera flow; plain HTTP LAN is insufficient for browser camera permissions.
-
-Once code exists: run setup/cache, start backend/frontend, upload a staged 10–30 s clip, inspect/edit masks, render/verify/export, then test desktop and phone cameras. P3's scripts must print exact commands and ports. No paid service or third-party inference is required after initial setup.
-
-The scripts must support this PowerShell sequence from the repository root on a clean Windows machine:
+Use 64-bit Python 3.11 or 3.12 and Node 22.12 or newer. The scripts use one project-local virtual environment and one CPU worker. From the repository root run
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\cache-models.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\run-backend.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\run-frontend.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
+.\scripts\setup.ps1
+.\scripts\test.ps1 -Smoke
 ```
 
-Run backend and frontend in separate terminals. P3 must document the production HTTPS start command and trust setup for the actual phone; do not assume a self-signed certificate is trusted.
+For Python 3.12 pass the executable path to setup with `-Python`. Open separate PowerShell terminals for `.\scripts\run-backend.ps1` and `.\scripts\run-frontend.ps1`, then visit http://127.0.0.1:5173. Keep the server on loopback. Use `.\scripts\test.ps1 -Browser` with port 5173 free for the automated Edge walkthrough. Read [the demo guide](docs/PROOF_OF_CONCEPT.md) for setup options and limitations.
 
 ## Fixed exclusions and only two optional extensions
 
@@ -99,5 +81,4 @@ verification/export presentation, sampled camera, recording, PWA and the
 evaluation dashboard while retaining the supplied UI. See
 [frontend/README.md](frontend/README.md) for run/test commands and
 [docs/P2_HANDOFF.md](docs/P2_HANDOFF.md) for evidence and outstanding P3/provider,
-measured-artifact and physical-device acceptance. Frontend fixture tests do not
-complete the single final release gate.
+measured-artifact and physical-device acceptance. The Design service now supports real upload and saved review. See the [current handoff](docs/P3_HANDOFF.md) for tested boundaries.
