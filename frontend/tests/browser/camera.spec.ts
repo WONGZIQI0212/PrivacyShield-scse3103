@@ -6,6 +6,7 @@ test("camera uses contract-v3 live frames and releases tracks on navigation", as
   page,
 }) => {
   await backend(page);
+  await page.clock.install();
   await page.addInitScript(() => {
     const original = navigator.mediaDevices.getUserMedia.bind(
       navigator.mediaDevices,
@@ -59,6 +60,10 @@ test("camera uses contract-v3 live frames and releases tracks on navigation", as
   await expect(
     page.getByRole("status").filter({ hasText: "Camera:" }),
   ).toContainText("unavailable");
+  // Exercise the entire measurement window without holding Chrome's virtual
+  // camera open for five extra seconds on Windows.
+  await page.clock.fastForward(5100);
+  await expect(page.getByText("0.0 Hz", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await expect
     .poll(() =>

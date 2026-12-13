@@ -1,3 +1,11 @@
+import { Heading, Loading } from "./UI";
+import {
+  FlaskConical,
+  Clock3,
+  CircleAlert,
+  CircleCheck,
+  ChartNoAxesCombined,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, errText } from "./api";
 import type { EvaluationArtifact, EvaluationManifest } from "./contracts";
@@ -7,7 +15,10 @@ const value = (n: number | null | undefined) =>
     : Number.isInteger(n)
       ? String(n)
       : n.toFixed(4);
-const label = (s: string) => s.replaceAll("_", " ");
+const label = (s: string) =>
+  s
+    .replaceAll("_", " ")
+    .replace(/\b(ocr|ml|cpu|ram|gpu|f1)\b/gi, (word) => word.toUpperCase());
 function Values({
   title,
   data,
@@ -80,7 +91,17 @@ function Metrics({ data }: { data: EvaluationArtifact["metrics"] }) {
               <td>{m.fn}</td>
               <td>{value(m.precision)}</td>
               <td>{value(m.recall)}</td>
-              <td>{value(m.f1)}</td>
+              <td>
+                {value(m.f1)}
+                {m.f1 != null && (
+                  <meter
+                    aria-label={key + " F1"}
+                    min={0}
+                    max={1}
+                    value={m.f1}
+                  />
+                )}
+              </td>
               <td>{m.precision_denominator}</td>
               <td>{m.recall_denominator}</td>
             </tr>
@@ -147,13 +168,16 @@ export default function Lab() {
     return () => abort.abort();
   }, [selected, manifest, artifactRetry]);
   return (
-    <div className="page lab-page">
+    <main className="page lab-page">
+      <Heading title="Evaluation Lab" icon={FlaskConical}>
+        Compare published experiments. Synthetic tests and held-out recordings
+        are evaluated separately.
+      </Heading>
       <div className="card">
-        <h1>Evaluation Lab</h1>
-        <p>
-          Published P1 measurements, delivered by P3. Proposal targets and
-          synthetic-only results are not held-out recorded-video evidence.
-        </p>
+        <h2>
+          <ChartNoAxesCombined />
+          Experiments
+        </h2>
         {error ? (
           <>
             <p className="err" role="alert">
@@ -164,7 +188,7 @@ export default function Lab() {
             </button>
           </>
         ) : !manifest ? (
-          <p role="status">Loading published experiments…</p>
+          <Loading>Loading published experiments…</Loading>
         ) : (
           <>
             {!manifest.artifacts.length && (
@@ -173,12 +197,25 @@ export default function Lab() {
             <ul className="experiment-list">
               {manifest.artifacts.map((entry, i) => (
                 <li key={`${entry.experiment_id}:${entry.artifact_id ?? i}`}>
-                  <strong>{label(entry.experiment_id)}</strong> ·{" "}
-                  {entry.status === "pending"
-                    ? "Pending — no measured result"
-                    : entry.status === "failed"
-                      ? "Failed — no measured result"
-                      : "Published result"}
+                  <div className={"experiment " + entry.status}>
+                    {entry.status === "pending" ? (
+                      <Clock3 />
+                    ) : entry.status === "failed" ? (
+                      <CircleAlert />
+                    ) : (
+                      <CircleCheck />
+                    )}
+                    <div>
+                      <strong>{label(entry.experiment_id)}</strong>
+                      <span>
+                        {entry.status === "pending"
+                          ? "Pending — no measured result"
+                          : entry.status === "failed"
+                            ? "Failed — no measured result"
+                            : "Published result"}
+                      </span>
+                    </div>
+                  </div>
                   {entry.dataset_version && (
                     <small> · Dataset {entry.dataset_version}</small>
                   )}
@@ -204,13 +241,13 @@ export default function Lab() {
               </div>
             )}
             {selected && !artifact && !artifactError && (
-              <p role="status">Loading measured artifact…</p>
+              <Loading>Loading measured artifact…</Loading>
             )}
             {artifact && <Artifact artifact={artifact} />}
           </>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 function Artifact({ artifact: a }: { artifact: EvaluationArtifact }) {
@@ -230,15 +267,17 @@ function Artifact({ artifact: a }: { artifact: EvaluationArtifact }) {
         CPU: {a.machine.cpu} · RAM: {a.machine.ram_gb} GB · {a.machine.os} · GPU
         used: no
       </p>
-      <Values title="Method versions" data={a.method_versions} />
-      <Values
-        title="Five disjoint partition counts"
-        data={a.partition_counts}
-      />
-      <Values title="Dataset composition" data={a.dataset_composition} />
-      <Values title="Frozen configuration" data={a.configuration} />
       <h3>Precision / recall / F1</h3>
       <Metrics data={a.metrics} />
+      <div className="values-grid">
+        <Values title="Method versions" data={a.method_versions} />
+        <Values
+          title="Five disjoint partition counts"
+          data={a.partition_counts}
+        />
+        <Values title="Dataset composition" data={a.dataset_composition} />
+        <Values title="Frozen configuration" data={a.configuration} />
+      </div>
       <h3>Confusion matrix</h3>
       {a.confusion_matrix ? (
         <div className="table-scroll">
@@ -365,11 +404,13 @@ function Artifact({ artifact: a }: { artifact: EvaluationArtifact }) {
           calibrated probabilities.
         </p>
       )}
-      <Values title="Tracking ablation" data={a.tracking_results} />
-      <Values title="Sampling ablation" data={a.sampling_results} />
-      <Values title="Verification cases" data={a.verification_results} />
-      <Values title="Latency" data={a.latency_ms} units="ms" />
-      <Values title="Memory" data={a.memory_mb} units="MiB" />
+      <div className="values-grid">
+        <Values title="Tracking ablation" data={a.tracking_results} />
+        <Values title="Sampling ablation" data={a.sampling_results} />
+        <Values title="Verification cases" data={a.verification_results} />
+        <Values title="Latency" data={a.latency_ms} units="ms" />
+        <Values title="Memory" data={a.memory_mb} units="MiB" />
+      </div>
       <h3>Language and condition robustness slices</h3>
       {Object.keys(a.slices).length ? (
         Object.entries(a.slices).map(([name, metrics]) => (
