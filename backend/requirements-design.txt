@@ -1,0 +1,18 @@
+# Video/OCR Design profile. EasyOCR and standalone encoders are separate.
+numpy==1.26.4
+opencv-python==4.10.0.84
+scikit-learn==1.5.2
+scipy==1.14.1
+joblib==1.4.2
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.20.1
+av==18.1.1
+fastapi==0.168.0
+starlette==1.10.0
+pydantic==2.14.4
+uvicorn==0.56.0
+websockets==15.0.1
+pillow==13.0.0
+python-multipart==0.0.34
+httpx==0.28.1
+pytest==8.3.4

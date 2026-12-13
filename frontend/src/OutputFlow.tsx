@@ -68,9 +68,16 @@ export default function OutputFlow({
     "ready",
   ].includes(job.status);
   const verification = job.verification;
+  const designPreview = job.analysis.warnings.includes("FIXED_SAMPLES_NO_TRACKING");
   return (
     <section className="output-flow" aria-label="Render and verification">
       <h3>Render &amp; verify</h3>
+      {designPreview && (
+        <p className="warning">
+          Design preview. You can save edits. Tracking, rendering and export are
+          unavailable. The original video remains unprotected.
+        </p>
+      )}
       <p>
         Verification:{" "}
         <strong>{verification.status.replaceAll("_", " ")}</strong> ·{" "}
@@ -163,6 +170,7 @@ export default function OutputFlow({
         className="pri"
         disabled={
           MOCK ||
+          designPreview ||
           dirty ||
           disabled ||
           busy ||

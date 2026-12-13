@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "client_id": {
+      "format": "uuid4",
+      "title": "Client Id",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": 3,
+      "title": "Contract Version",
+      "type": "integer"
+    },
+    "height": {
+      "exclusiveMinimum": 0,
+      "maximum": 720,
+      "title": "Height",
+      "type": "integer"
+    },
+    "type": {
+      "const": "hello",
+      "title": "Type",
+      "type": "string"
+    },
+    "width": {
+      "exclusiveMinimum": 0,
+      "maximum": 1280,
+      "title": "Width",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "type",
+    "contract_version",
+    "client_id",
+    "width",
+    "height"
+  ],
+  "title": "Hello",
+  "type": "object"
+}

@@ -783,7 +783,15 @@ export default function Studio({
                 {job.analysis.unscanned_intervals}
               </p>
               {job.analysis.warnings.length > 0 && (
-                <p className="warning">{job.analysis.warnings.join(", ")}</p>
+                <p className="warning">
+                  {job.analysis.warnings
+                    .map((warning) =>
+                      warning === "FIXED_SAMPLES_NO_TRACKING"
+                        ? "Masks use sampled positions. Inspect movement between samples."
+                        : warning,
+                    )
+                    .join(" ")}
+                </p>
               )}
               <p className="mu">
                 Empty or skipped scans are not proof that the video is clear.

@@ -29,3 +29,30 @@ def test_overlapping_label_and_value_have_nonnegative_distance():
     tokens = [OCRToken("a", "Tel:", .9, BoundingBox(20, 40, 60, 18), frame, "easyocr"),
               OCRToken("b", "012-345 6789", .9, BoundingBox(75, 40, 120, 18), frame, "easyocr")]
     assert group_tokens(tokens)[0].distance_normalized == 0
+
+
+def test_address_starts_inside_label_box_and_continues_on_same_line():
+    from backend.app.ai import classify
+
+    frame = FrameMeta(0, 600, 200, 0, True, 0)
+    tokens = [
+        OCRToken("a", "Alamat: No.", .98, BoundingBox(10, 40, 130, 24), frame, "rapidocr"),
+        OCRToken("b", "18 Jalan", .96, BoundingBox(136, 40, 100, 24), frame, "rapidocr"),
+        OCRToken("c", "Contoh", .97, BoundingBox(240, 40, 90, 24), frame, "rapidocr"),
+    ]
+    candidate, = group_tokens(tokens)
+    assert candidate.candidate_text == "No. 18 Jalan Contoh"
+    assert candidate.confidence == .96
+    detection, = classify(tokens, frame, "rules")
+    assert detection.category == "ADDRESS"
+    assert detection.box == BoundingBox(10, 40, 320, 24)
+
+
+def test_inline_value_stops_before_another_field_or_distant_column():
+    frame = FrameMeta(0, 800, 200, 0, True, 0)
+    tokens = [
+        OCRToken("a", "Tel: 012-345 6789", .95, BoundingBox(10, 40, 200, 20), frame, "rapidocr"),
+        OCRToken("b", "Ref: 42", .95, BoundingBox(220, 40, 80, 20), frame, "rapidocr"),
+        OCRToken("c", "unrelated", .95, BoundingBox(600, 40, 100, 20), frame, "rapidocr"),
+    ]
+    assert [c.box for c in group_tokens(tokens)] == [t.box for t in tokens[:2]]
