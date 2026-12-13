@@ -1,5 +1,9 @@
 # Design verification
 
+## Responsive Studio integration · 13 December 2026
+
+After integrating P2 revision `e523813` into `p3/design-dec21`, reinstalled the locked client dependencies and ran `.\scripts\test.ps1 -Smoke -Browser` at `2bb16fa`. All 36 backend and 33 frontend tests, the contract check, production build, four OCR cases, MP4 job, live alert and Edge WebM walkthrough passed. Edge exercised the updated Studio against the real provider, including save, reload, HTTP 409 on export and deletion. The device and evaluation limits below still apply. This run covered the integrated walkthrough only, separate from the fixture browser suite.
+
 ## Integrated checkpoint · 13 December 2026
 
 Tested commit `367683c` on Windows using Python 3.12.14, Node 24.13.1, CPU RapidOCR and the shared classifier trained on synthetic data. A fresh extraction of the committed source on the same computer installed its own Python environment and client dependencies. No prior project cache or private recording was copied into that directory. This is a clean checkout check on one machine. Independent reproduction remains open.

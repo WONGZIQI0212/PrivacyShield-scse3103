@@ -66,10 +66,11 @@ The 27 functional requirements divide into 10 AI/evaluation, 6 client and 11 pro
 
 ## Repeat the review
 
-From the repository root, run `git fetch origin --tags` then `python scripts/progress.py`. The script reads the fetched main revision without merging anything. Use `--since <last-reviewed-commit>` for later reviews or `--ref HEAD` for a local commit. Uncommitted work, private datasets, Jira and submission receipts need separate evidence. File counts never close a requirement automatically.
+From the repository root, run `git fetch origin --tags` then `python scripts/progress.py --ref origin/p3/design-dec21 --since e523813` to review P3 changes against the integrated P2 revision. The default command `python scripts/progress.py` reads the fetched main revision. Use `--since <last-reviewed-commit>` for later reviews or `--ref HEAD` for a local commit. Uncommitted work, private datasets, Jira and submission receipts need separate evidence. File counts never close a requirement automatically.
 
 | Review date | Revision | Evidence and decision | Next owner |
 |---|---|---|---|
 | 12 Dec | 8987a9d | Proposal complete. Design active. AI and UI exist independently. Backend integration and recorded evaluation remain open. | P3 starts C0. P1 and P2 supply demo and screen evidence. |
 | 13 Dec | 367683c | Integrated real OCR, job API and browser save. The recorded evaluation is pending. | P1/P2 to review handoff and reproduce. |
+| 13 Dec | 2bb16fa | Integrated the latest P2 frontend from main at e523813 into the P3 Design branch. | P2 to confirm layout on target devices. |
 | 17 Dec target | — | Record draft link, test command, actual result and any blockers here. | All three |

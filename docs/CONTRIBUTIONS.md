@@ -12,5 +12,6 @@ These entries record code changes on the P3 Design branch. They do not certify i
 | 13 Dec 2026 | f1fcb36 | T13, T17, T18 | Contract snapshot, nullable review fixture and real API/browser checks. |
 | 13 Dec 2026 | 7adeb4d | R19, R26 | Explain preview limits, disable unsupported rendering and verify generated JPEG inference. |
 | 13 Dec 2026 | 367683c | N07 | Windows setup, start, test and expiry scripts. |
+| 13 Dec 2026 | 2bb16fa | R17–R19, N08 | Integrated P2's responsive frontend from e523813. Preserved P3's fixed-sampling warning and blocked export in the redesigned Studio. |
 
 For each subsequent change record its date, member, issue, requirement and test IDs, commit or review link, actual result, limitation and reviewer. Link a team review only after it takes place.
