@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -24,8 +23,14 @@ def run(root: Path, train_model: bool = True) -> dict:
                 "limitations": ["Recorded validation and final-test sessions are not supplied.",
                                 "OCR model cache and P3 tracking/render counters are required for full evaluation."]}
     path = root / "evaluation" / "artifacts" / "manifest.json"
-    path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    return {"dataset": dataset, "model": model["selected"] if model else None, "evaluation": "pending"}
+    # Regenerating the synthetic dataset/model is not a recorded evaluation.
+    # Do not wipe a reviewed publish registry or replace measured entries.
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8") as stream:
+            json.dump(manifest, stream, indent=2)
+    return {"dataset": dataset, "model": model["selected"] if model else None,
+            "recorded_evaluation": "not_run"}
 
 
 if __name__ == "__main__":

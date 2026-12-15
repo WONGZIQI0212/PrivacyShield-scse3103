@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+from hashlib import sha256
 import json
 import math
 import os
@@ -12,7 +13,7 @@ import platform
 from backend.app.ai import ai_versions
 from evaluation.experiments.ocr_benchmark import quantile
 from evaluation.experiments.recorded_frames import evaluate_recorded_frames
-from evaluation.labels.recorded import validate_labels
+from evaluation.labels.recorded import freeze_recordings, validate_labels
 
 
 def _machine() -> dict:
@@ -38,6 +39,8 @@ def _machine() -> dict:
 
 
 def build_artifact(manifest: dict, labels: list[dict], bundles: list[dict], synthetic_counts: dict) -> dict:
+    if freeze_recordings(manifest["recordings"], manifest["seed"]) != manifest:
+        raise ValueError("RECORDED_MANIFEST_NOT_FROZEN")
     validate_labels(labels, manifest)
     if not bundles:
         raise ValueError("NO_MEASURED_BUNDLES")
@@ -64,22 +67,34 @@ def build_artifact(manifest: dict, labels: list[dict], bundles: list[dict], synt
         raise ValueError("OCR_CACHE_OR_METHOD_MISMATCH")
     if any(bundle["partition"] != partition for bundle in bundles):
         raise ValueError("BUNDLE_PARTITION_MISMATCH")
+    synthetic_partitions = {"synthetic_train", "synthetic_validation", "synthetic_test"}
+    if set(synthetic_counts) != synthetic_partitions or any(
+            type(count) is not int or count < 0 for count in synthetic_counts.values()):
+        raise ValueError("INVALID_SYNTHETIC_PARTITION_COUNTS")
     results = {bundle["method"]: evaluate_recorded_frames(labels, bundle["scans"], manifest)
                for bundle in bundles}
     configuration = {"ocr_cache_sha256": next(iter(cache_hashes)), "methods": ",".join(sorted(methods)),
                      "iou_threshold": .5, "seed": manifest["seed"],
                      "full_configuration_sha256": next(iter(configuration_hashes))}
     config_hash = next(iter(configuration_hashes))
-    artifact_id = f"{experiment_id}_{partition}_{config_hash[:12]}"
+    frame_input = sorted(labels, key=lambda row: (row["clip_id"], row["time_ms"]))
+    label_hash = sha256(json.dumps(frame_input, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    configuration["label_sha256"] = label_hash
+    artifact_id = f"{experiment_id}_{partition}_{config_hash[:12]}_{label_hash[:12]}"
     metrics = {}
     slices = {}
     latency = {}
     memory = {}
     limitations = []
+    failures = []
     for bundle in bundles:
         method = bundle["method"]
         result = results[method]
         metrics[f"{method}_overall"] = result["overall"]
+        for failure in result["sanitized_failures"]:
+            failures.append({**failure, "case_id": f'{method}_{failure["case_id"]}'})
+        configuration[f"{method}_review_covered_sensitive_frames"] = result["uncertain_review_covered_sensitive_frames"]
+        configuration[f"{method}_labelled_sensitive_frames"] = result["sensitive_frame_count"]
         for category, score in result["per_class"].items():
             metrics[f"{method}_{category.lower()}"] = score
         for kind in ("per_language", "per_condition"):
@@ -115,7 +130,7 @@ def build_artifact(manifest: dict, labels: list[dict], bundles: list[dict], synt
             "protocol": {"unit": "frame_instance", "iou_threshold": .5,
                          "uncertainty_policy": "UNCERTAIN is FN for automatic recall; separately count review overlap", "seed": manifest["seed"]},
             "metrics": metrics, "comparisons": comparisons, "latency_ms": latency,
-            "memory_mb": memory, "slices": slices, "sanitized_failures": [],
+            "memory_mb": memory, "slices": slices, "sanitized_failures": failures,
             "limitations": limitations + ["Track and rendered-leak evaluation require P3 output and human inspection."]}
 
 
@@ -128,9 +143,14 @@ def publish(manifest_path: Path, labels_path: Path, bundle_paths: list[Path],
     artifact = build_artifact(manifest, labels, bundles, synthetic["counts"])
     output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / f"{artifact['artifact_id']}.json"
-    if path.exists():
+    payload = (json.dumps(artifact, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+    receipt = path.with_suffix(".sha256")
+    if path.exists() or receipt.exists():
         raise FileExistsError("IMMUTABLE_ARTIFACT_EXISTS")
-    path.write_text(json.dumps(artifact, indent=2, ensure_ascii=False), encoding="utf-8")
+    with path.open("xb") as stream:
+        stream.write(payload)
+    with receipt.open("x", encoding="utf-8") as stream:
+        stream.write(f"{sha256(payload).hexdigest()}  {path.name}\n")
     return path
 
 

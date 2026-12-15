@@ -30,7 +30,8 @@ def evaluate_recorded_frames(labels: list[dict], predictions: list[dict], manife
     statuses = Counter()
     uncertain_covered = 0
     sensitive_frames = 0
-    for frame in labels:
+    failures = []
+    for index, frame in enumerate(sorted(labels, key=lambda r: (r["clip_id"], r["time_ms"])), 1):
         key = (frame["clip_id"], frame["time_ms"])
         scan = scan_by_frame.get(key)
         status = scan["status"] if scan else "unscanned"
@@ -45,6 +46,10 @@ def evaluate_recorded_frames(labels: list[dict], predictions: list[dict], manife
             BoundingBox(**output["box"]).validate(clip["width"], clip["height"])
         score = match_frame(truth, outputs)
         all_scores.append(score)
+        if len(failures) < 12 and (score["fn"] or score["fp"]):
+            kind = status if status != "completed" else "detection_error"
+            failures.append({"case_id": f"case_{index:05}", "kind": kind,
+                             "explanation": f'{score["fn"]} missed instances; {score["fp"]} false detections.'})
         per_language[clip["language"]].append(score)
         for condition in clip["conditions"]:
             per_condition[condition].append(score)
@@ -63,4 +68,5 @@ def evaluate_recorded_frames(labels: list[dict], predictions: list[dict], manife
             "per_condition": {key: aggregate(value) for key, value in per_condition.items()},
             "scan_status_counts": dict(statuses), "labelled_frame_count": len(labels),
             "sensitive_frame_count": sensitive_frames,
-            "uncertain_review_covered_sensitive_frames": uncertain_covered}
+            "uncertain_review_covered_sensitive_frames": uncertain_covered,
+            "sanitized_failures": failures}
