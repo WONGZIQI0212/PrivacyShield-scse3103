@@ -107,3 +107,23 @@ def test_uncertain_address_review_covers_without_confirming_address():
     assert not observation["auto_address_hit"]
     scan.detections[0].proposed_category = "PHONE"
     assert snapshot(point, scan, False)["review_proposal_area_fraction"] == 0.0
+
+
+def test_expansion_requires_structured_address_and_keeps_uncertain_status():
+    from evaluation.experiments.synthetic_visibility import suggest_review_region
+
+    point = Target(CLIP, 65, 2167, "recipient_address", BoundingBox(0, 0, 11, 13))
+    scan = result(["UNCERTAIN"])
+    detection = scan.detections[0]
+    detection.evidence = [SimpleNamespace(code=code) for code in
+                          ("CUE_ALAMAT_MS", "ADDRESS_COMPONENT_MY", "MULTILINE_ADDRESS")]
+    assert suggest_review_region(detection, 1080, 1920) == BoundingBox(0, 0, 13, 16)
+    shown = snapshot(point, scan, False)
+    assert shown["review_suggestions_cover_target"]
+    assert shown["review_suggestions"][0]["category"] == "UNCERTAIN"
+    assert not shown["auto_address_hit"]
+    detection.evidence.append(SimpleNamespace(code="NEGATIVE_REFERENCE"))
+    assert suggest_review_region(detection, 1080, 1920) is None
+    detection.evidence.pop()
+    detection.proposed_category = None
+    assert suggest_review_region(detection, 1080, 1920) is None

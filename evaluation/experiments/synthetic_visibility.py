@@ -4,8 +4,9 @@ from __future__ import annotations
 import argparse
 from bisect import bisect_left
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import json
+import math
 from pathlib import Path
 
 from backend.app.ai.types import BoundingBox
@@ -99,6 +100,31 @@ def covered_area_fraction(target: BoundingBox, proposals: list[BoundingBox]) -> 
     return area / (target.width * target.height)
 
 
+def suggest_review_region(detection, width: int, height: int) -> BoundingBox | None:
+    """Opt-in diagnostic suggestion for a reviewer, never a classification upgrade."""
+    address = detection.category == "ADDRESS" or (
+        detection.category == "UNCERTAIN" and detection.proposed_category == "ADDRESS"
+    )
+    if not address:
+        return None
+    codes = {item.code for item in getattr(detection, "evidence", ())}
+    if (not codes & {"CUE_ADDRESS_EN", "CUE_ALAMAT_MS"}
+            or "ADDRESS_COMPONENT_MY" not in codes
+            or not codes & {"SPATIAL_LABEL_VALUE", "MULTILINE_ADDRESS"}
+            or codes & {"PUBLIC_LOCATION", "NEGATIVE_ORDER_ID", "NEGATIVE_INVOICE", "NEGATIVE_REFERENCE"}):
+        return None
+    box = detection.box
+    box.validate(width, height)
+    # Bound to modest OCR-line margins rather than expanding to a neighboring
+    # field's box. These experimental limits are not a release policy.
+    px = max(4, min(18, math.ceil(.06 * box.width)))
+    py = max(4, min(18, math.ceil(.16 * box.height)))
+    left, top = max(0, box.x-px), max(0, box.y-py)
+    right = min(width, box.x + box.width + px)
+    bottom = min(height, box.y + box.height + py)
+    return BoundingBox(left, top, right-left, bottom-top)
+
+
 def snapshot(target: Target, result, on_upload_grid: bool) -> dict:
     """Only allowlisted fields leave inference; never export text or association hints."""
     info = result.metadata
@@ -108,12 +134,20 @@ def snapshot(target: Target, result, on_upload_grid: bool) -> dict:
     )
     categories = Counter(d.category for d in result.detections)
     views = {"ADDRESS": None, "UNCERTAIN": None}
-    union = None
+    union = suggested_union = None
+    suggestions = []
+    review_boxes = []
+    analysis_available = info.status in {"completed", "low_quality"} and info.coverage == "full_frame"
+    if analysis_available:
+        for d in result.detections:
+            if d.category == "ADDRESS" or (d.category == "UNCERTAIN" and d.proposed_category in (None, "ADDRESS")):
+                review_boxes.append(d.box)
+                proposal = suggest_review_region(d, target.clip.width, target.clip.height)
+                if proposal is not None and proposal != d.box:
+                    suggestions.append((d, proposal))
     if target.box is not None:
-        union = covered_area_fraction(target.box, [
-            d.box for d in result.detections if d.category == "ADDRESS"
-            or (d.category == "UNCERTAIN" and d.proposed_category in (None, "ADDRESS"))
-        ])
+        union = covered_area_fraction(target.box, review_boxes)
+        suggested_union = covered_area_fraction(target.box, [*review_boxes, *(box for _, box in suggestions)])
         views = {
             category: max((
                 target.box.iou(d.box) for d in result.detections if d.category == category
@@ -142,6 +176,10 @@ def snapshot(target: Target, result, on_upload_grid: bool) -> dict:
         "uncertain_coverage": views["UNCERTAIN"] >= MATCH_IOU if target.box else None,
         "review_proposal_area_fraction": round(union, 6) if union is not None else None,
         "review_proposals_cover_target": union == 1.0 if union is not None else None,
+        "review_suggestions": [{"category": detection.category, "source_box": asdict(detection.box),
+                                "suggested_box": asdict(expanded)} for detection, expanded in suggestions],
+        "review_suggested_area_fraction": round(suggested_union, 6) if suggested_union is not None else None,
+        "review_suggestions_cover_target": suggested_union == 1.0 if suggested_union is not None else None,
     }
 
 
@@ -178,7 +216,11 @@ def run_probe(targets: tuple[Target, ...], engine) -> dict:
             "target_frames_fully_in_review_proposals": sum(
                 row["review_proposals_cover_target"] for row in present
             ),
+            "target_frames_fully_in_review_suggestions": sum(
+                row["review_suggestions_cover_target"] for row in present
+            ),
             "out_frames": len(absent),
+            "out_frames_with_any_review_expansion": sum(bool(row["review_suggestions"]) for row in absent),
             "out_frames_with_any_address_candidate": sum(row["address_candidates"] > 0 for row in absent),
             "rows": rows,
             "limitations": [
@@ -186,6 +228,7 @@ def run_probe(targets: tuple[Target, ...], engine) -> dict:
                 "The recipient address alone is labelled, so other candidates are not called false positives.",
                 "The uncued fixed upload grid is an approximation of normal Studio sampling, not masking.",
                 "Review proposal coverage is rectangular geometry, not confirmation or burned-in pixels.",
+                "Bounded review expansions are diagnostic hints only, not applied by Studio.",
                 "No numeric phone positive and no rendered/real-time leakage measurement.",
             ]}
 
