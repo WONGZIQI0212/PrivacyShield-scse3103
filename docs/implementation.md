@@ -67,7 +67,7 @@ no raw OCR, private text or video is written into the reports.
 
 ## Measured result and gaps
 
-- **Regressions:** 100 P1 tests and 111 backend tests passed on the local
+- **Regressions:** 110 P1 tests and 121 backend tests passed on the local
   Windows Python 3.11 runtime; the backend run reported one dependency
   deprecation warning, not a failed test.
 - **Fixture intake:** 40 distinct output hashes and 29 fictional label variants
@@ -93,6 +93,70 @@ no raw OCR, private text or video is written into the reports.
 - **Readiness:** PyAV decoded the clips locally; the provider reported no
   standalone ffmpeg/ffprobe CLI in this environment. No tracking or actual
   masking/export was claimed. No official recorded metrics were published.
+
+
+## Reviewed output pixels (new follow-up)
+
+P1's Studio inference, a **review proposal**, and a **burned-in export** are
+different things. Studio code in this branch still explicitly returns 409 from
+render and export. The team-owner handoff for the production workflow is
+[P3 R19–R22](P3_CHECKLIST.md). No new production route, renderer, tracker or
+bypass was added by P1.
+
+As a local check, two **synthetic** derivatives were made with explicitly
+reviewed, conservative solid rectangles. The hand-authored rectangles are
+distinct from the artwork source footprint used to check the output. Both the
+existing label placement and the rendered output were visually sampled. The
+new [fixture output verifier](../evaluation/experiments/verified_fixture_output.py)
+then re-decoded the real H.264 files, checking every reviewed pixel,
+each frame's order/dimensions/PTS, exact hashes, and absence of extra streams.
+It rejects missing reviews, RGB leaks, a substituted source and using the
+original file as its own output.
+
+| Synthetic output | Decoded source/output | Frames with reviewed label coverage | Reviewed pixels | Worst RGB in reviewed regions |
+| --- | --- | --- | --- | --- |
+| #29 fast crossing, exit and return | 302 / 302, 0 ms PTS difference | 174 / 302 | 26,621,622 | 0 |
+| #43 face and beanie unboxing | 302 / 302, 0 ms PTS difference | 302 / 302 | 28,000,668 | 0 |
+
+The examples pass only for the specified label areas. A black region in an
+example is not evidence of automatic detection, real-time coverage, soundtrack
+sanitization, or complete protection of an arbitrary input. The other frames in
+#29 had no marked synthetic print; it is not claimed that unseen risks are clear.
+No source clip or example video was committed to Git.
+
+The output/review JSONs and fixtures stay in separate Downloads folders. Verify
+the rapid example from the repo root with the Design Python environment:
+
+~~~powershell
+$p = '.\.venv311\Scripts\python.exe'
+$fixtures = Join-Path $HOME 'Downloads\PrivacyShield_Young_Creator_40_Verified'
+$demos = Join-Path $HOME 'Downloads\PrivacyShield_Reviewed_Synthetic_Redaction_Demo'
+& $p -m evaluation.experiments.verified_fixture_output --source "$fixtures\PrivacyShield_29_Ochre_Stripe_Right_Return_MY_Label.mp4" --redacted "$demos\PrivacyShield_29_Reviewed_Synthetic_Solid_Mask.mp4" --review "$demos\Synthetic_Review_Geometry_29.json"
+~~~
+
+The updated M2 grouping recovers clearly labelled structured address values
+when OCR omits the colon; it keeps aligned address continuation to the
+postcode, deduplicates same-location repeated OCR, and does not promote a
+weak/public unlabelled location. It does **not** lower the classification
+threshold to make the generated examples pass.
+
+After the change, the same local CPU probe still had **0/7 automatic ADDRESS
+matches**, **6/7 matching UNCERTAIN review proposals**, and **0 confirmed
+PHONE on the 10 synthetic frames**. The union of eligible proposal rectangles
+covered **63–98%** of the marked recipient area on these seven frames, **0/7
+covered 100%**. This is proposed source-frame geometry, not a finding that
+actual text leaked from either of the two manually reviewed outputs above.
+It is the reason to keep mandatory review and avoid advertising an automatic
+or universal privacy guarantee.
+
+A separate rerun of **#29 through the current real Studio upload API**
+completed 11/11 CPU RapidOCR/hybrid samples, with no fallback or failed
+samples, and reached review; the local job was deleted afterward. It
+returned **28 UNCERTAIN review candidates, 0 confirmed PHONE and 0 confirmed
+ADDRESS**, not a protected output. Some candidate regions are unnecessarily
+large or duplicate. This is a genuine incomplete automation result, not an
+accuracy or latency pass. The 40-clip progress file was started on the earlier
+P1 snapshot and should not be used as test evidence for this newer grouping.
 
 
 ### Before calling P1 done
