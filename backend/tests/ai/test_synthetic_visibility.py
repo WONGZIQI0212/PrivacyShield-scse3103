@@ -77,3 +77,11 @@ def test_parcel_out_has_no_positive_box_score():
     observed = snapshot(point, result(["ADDRESS"]), False)
     assert observed["address_candidates"] == 1
     assert observed["auto_address_hit"] is None and observed["best_address_iou"] is None
+
+
+def test_region_only_is_reported_but_cannot_count_as_full_frame_confirmed():
+    point = Target(CLIP, 65, 2167, "recipient_address", BoundingBox(1, 2, 8, 10))
+    scan = result(["ADDRESS"])
+    scan.metadata.coverage = "region_only"
+    observed = snapshot(point, scan, False)
+    assert observed["coverage"] == "region_only" and not observed["auto_address_hit"]

@@ -1,5 +1,7 @@
 # P1: what runs now and what needs recordings
 
+See the [P1 implementation and acceptance checklist](implementation.md) for each requirement, the measured synthetic-video smoke, and the remaining real recordings.
+
 P1 owns M2 (OCR, rules, preprocessing, spatial grouping and classifier fusion)
 and the measurements and handoff for M6. The branch includes the evaluation
 tools, not performed recorded evaluations. Do not change the checked-in pending
