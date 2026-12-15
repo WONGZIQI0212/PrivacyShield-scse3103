@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import numpy as np
 
-from .base import OCRModelError, decode_results, verify_manifest
+from .base import OCRModelError, decode_results, require_package_version, verify_manifest
 from ..types import BoundingBox, FrameMeta, OCRToken
 from ..preprocess import CoordinateTransform, validate_frame
 
@@ -13,6 +13,7 @@ class EasyOCREngine:
 
     def __init__(self, model_dir: Path):
         record = verify_manifest(model_dir, self.engine_id)
+        require_package_version("easyocr", record["version"])
         try:
             import easyocr
             self.reader = easyocr.Reader(["en"], gpu=False, model_storage_directory=str(model_dir),
