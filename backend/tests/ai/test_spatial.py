@@ -100,3 +100,38 @@ def test_one_ocr_box_with_shipping_and_contact_fields_is_not_dropped():
     candidate, = group_tokens([token])
     assert [value.box for value in candidate.tokens] == [token.box]
     assert "012-345 6789" in candidate.candidate_text
+
+
+
+def test_colonless_address_continues_to_postcode_with_duplicate_ocr():
+    from backend.app.ai import classify
+
+    frame = FrameMeta(0, 640, 260, 0, True, 0)
+    lines = [
+        ("Recipient Address Unit 5", 12, 30, 180, .96),
+        ("Jalan Contoh", 14, 54, 105, .95),
+        ("Jalan Contoh", 15, 54, 105, .27),
+        ("Service Type:", 210, 54, 110, .96),
+        ("Taman Simulasi", 15, 78, 120, .95),
+        ("81000 Johor", 13, 102, 110, .94),
+        ("Thank you", 15, 126, 95, .95),
+    ]
+    tokens = [OCRToken(str(i), label, score, BoundingBox(x, y, w, 18), frame, "rapidocr")
+              for i, (label, x, y, w, score) in enumerate(lines)]
+    candidate, = [c for c in group_tokens(tokens) if c.label_relation]
+    assert candidate.candidate_text == "Unit 5 Jalan Contoh Taman Simulasi 81000 Johor"
+    assert candidate.box == BoundingBox(12, 30, 180, 90)
+    assert candidate.confidence == .94
+    addresses = [d for d in classify(tokens, frame, "rules") if d.category == "ADDRESS"]
+    assert [d.box for d in addresses] == [candidate.box]
+
+
+def test_unlabelled_public_location_is_not_promoted_to_address():
+    from backend.app.ai import classify
+
+    frame = FrameMeta(0, 400, 180, 0, True, 0)
+    tokens = [
+        OCRToken("a", "Public campus Jalan Contoh", .97, BoundingBox(10, 30, 200, 18), frame, "rapidocr"),
+        OCRToken("b", "81000 Johor", .96, BoundingBox(10, 54, 105, 18), frame, "rapidocr"),
+    ]
+    assert all(d.category != "ADDRESS" for d in classify(tokens, frame, "rules"))

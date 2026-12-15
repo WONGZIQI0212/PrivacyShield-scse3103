@@ -30,6 +30,11 @@ _SHIPPING_FIELD = re.compile(
     r"^(?:service\s+type|routing\s+code|hub\s+code|payment|"
     r"cod|parcel\s+weight|dimensions|quantity|shipping\s+date|tracking\s+no)\b"
 )
+_EXPLICIT_ADDRESS = re.compile(
+    r"^(?:(?:sender|recipient|delivery)\s+address|address|alamat(?:\s+penerima)?)"
+    r"(?:\s*[:;]\s*|\s+(?=(?:no\.?|unit|lot|blok|block|jalan|lorong|taman|kampung|\d+)\b))",
+    re.I,
+)
 _ADDRESS_LINE = re.compile(
     r"\b(?:jalan|lorong|taman|kampung|blok|block|tingkat|level|lot|unit|"
     r"bandar|kuala|johor|selangor|penang|pulau pinang|perak|kedah|perlis|"
@@ -55,6 +60,14 @@ def _line_run(line: list[OCRToken], h: float) -> list[OCRToken]:
 def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
     if not tokens:
         return []
+    # Alternate preprocess/line reads can overlap. Keep the highest-confidence
+    # copy only when both the OCR text and the source region agree.
+    distinct: list[OCRToken] = []
+    for token in sorted(tokens, key=lambda item: -item.confidence):
+        if not any(normalize(token.text) == normalize(old.text) and token.box.iou(old.box) > .8
+                   for old in distinct):
+            distinct.append(token)
+    tokens = distinct
     heights = [t.box.height for t in tokens]
     h = median(heights)
     lines: list[list[OCRToken]] = []
@@ -88,6 +101,14 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                 # A label box can also contain the beginning of a value. Keep
                 # that whole box for review even when OCR splits the rest.
                 _, _, tail = token.text.partition(":")
+                explicit_address = _EXPLICIT_ADDRESS.match(token.text.lstrip())
+                context_label = token
+                if explicit_address:
+                    label_end = explicit_address.end()
+                    stripped = token.text.lstrip()
+                    tail = stripped[label_end:]
+                    context_label = OCRToken(token.token_id, stripped[:label_end].strip(" :;"),
+                                             token.confidence, token.box, token.frame, token.engine)
                 values = []
                 previous = token
                 for other in line[ti + 1:]:
@@ -97,7 +118,7 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                     values.append(other)
                     previous = other
                 if tail.strip():
-                    base = _candidate([token, *values], token, 0, lines, li, h)
+                    base = _candidate([token, *values], context_label, 0, lines, li, h)
                     value = " ".join([tail.strip(), *(v.text for v in values)])
                     candidates.append(Candidate(base.tokens, value, base.context_text,
                                                 base.box, base.confidence, 0, True))
@@ -128,12 +149,17 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
             continue
         if _ADDRESS_LINE.search(normalize(c.candidate_text)):
             related = [c]
-            for j in range(i + 1, min(i + 3, len(candidates))):
+            for j in range(i + 1, len(candidates)):
                 nxt = candidates[j]
-                if j in used or nxt.label_relation or not _ADDRESS_LINE.search(normalize(nxt.candidate_text)):
+                gap = nxt.box.y - (related[-1].box.y + related[-1].box.height)
+                if gap > 1.8 * h or len(related) >= 4:
+                    break
+                if abs(nxt.box.x - c.box.x) > 2 * h:
                     continue
-                if (0 <= nxt.box.y - (related[-1].box.y + related[-1].box.height) <= 1.8 * h
-                        and abs(nxt.box.x - c.box.x) <= 2 * h):
+                if nxt.label_relation and gap >= 0:
+                    break
+                if (j not in used and not nxt.label_relation and gap >= 0
+                        and _ADDRESS_LINE.search(normalize(nxt.candidate_text))):
                     related.append(nxt)
                     used.add(j)
             if len(related) > 1:
@@ -147,6 +173,11 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
         merged.append(c)
     unique: list[Candidate] = []
     for candidate in merged:
+        if not candidate.label_relation and any(
+            parent.label_relation and set(candidate.tokens) <= set(parent.tokens)
+            for parent in merged
+        ):
+            continue
         if not any(candidate.box.iou(old.box) > .8 and normalize(candidate.candidate_text) == normalize(old.candidate_text)
                    for old in unique):
             unique.append(candidate)
