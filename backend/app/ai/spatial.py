@@ -32,8 +32,11 @@ _SHIPPING_FIELD = re.compile(
 )
 _EXPLICIT_ADDRESS = re.compile(
     r"^(?:(?:sender|recipient|delivery)\s+address|address|alamat(?:\s+penerima)?)"
-    r"(?:\s*[:;]\s*|\s+(?=(?:no\.?|unit|lot|blok|block|jalan|lorong|taman|kampung|\d+)\b))",
+    r"(?:\s*[:;：；]\s*|\s+(?=(?:no\.?|unit|lot|blok|block|jalan|lorong|taman|kampung|\d+)\b))",
     re.I,
+)
+_OCR_ADDRESS_LABEL = re.compile(
+    r"^adress\s*[:：]\s*(?=(?:no\.?|unit|lot|blok|block)\s*\d)", re.I,
 )
 _ADDRESS_LINE = re.compile(
     r"\b(?:jalan|lorong|taman|kampung|blok|block|tingkat|level|lot|unit|"
@@ -45,7 +48,7 @@ _ADDRESS_LINE = re.compile(
 
 def _field_boundary(token: OCRToken) -> bool:
     word = normalize(token.text)
-    return bool(_FIELD.match(word) or _SHIPPING_FIELD.match(word))
+    return bool(_FIELD.match(word) or _SHIPPING_FIELD.match(word) or _OCR_ADDRESS_LABEL.match(word))
 
 
 def _line_run(line: list[OCRToken], h: float) -> list[OCRToken]:
@@ -97,17 +100,19 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                 if re.search(r"\b(?:phone|tel|telefon|address|alamat|contact)\s*:", word[shipping.end():]):
                     candidates.append(_candidate([token], None, None, lines, li, h))
                 continue
-            if _FIELD.match(word):
+            recovered_address = _OCR_ADDRESS_LABEL.match(token.text.lstrip())
+            if _FIELD.match(word) or recovered_address:
                 # A label box can also contain the beginning of a value. Keep
                 # that whole box for review even when OCR splits the rest.
                 _, _, tail = token.text.partition(":")
-                explicit_address = _EXPLICIT_ADDRESS.match(token.text.lstrip())
+                explicit_address = recovered_address or _EXPLICIT_ADDRESS.match(token.text.lstrip())
                 context_label = token
                 if explicit_address:
                     label_end = explicit_address.end()
                     stripped = token.text.lstrip()
                     tail = stripped[label_end:]
-                    context_label = OCRToken(token.token_id, stripped[:label_end].strip(" :;"),
+                    label_text = "Address" if recovered_address else stripped[:label_end].strip(" :;：；")
+                    context_label = OCRToken(token.token_id, label_text,
                                              token.confidence, token.box, token.frame, token.engine)
                 values = []
                 previous = token
@@ -151,15 +156,32 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
             related = [c]
             for j in range(i + 1, len(candidates)):
                 nxt = candidates[j]
-                gap = nxt.box.y - (related[-1].box.y + related[-1].box.height)
+                prior = related[-1].box
+                gap = nxt.box.y - (prior.y + prior.height)
+                center_delta = nxt.box.y + nxt.box.height / 2 - (prior.y + prior.height / 2)
+                # Slanted labels may have overlapping AABBs although their
+                # OCR lines are distinct. Require downward center progress
+                # plus limited overlap, rather than insisting on a blank gap.
+                next_line = center_delta > .6 * h and gap >= -.5 * h
                 if gap > 1.8 * h or len(related) >= 4:
                     break
                 if abs(nxt.box.x - c.box.x) > 2 * h:
                     continue
-                if nxt.label_relation and gap >= 0:
+                if nxt.label_relation and next_line:
                     break
-                if (j not in used and not nxt.label_relation and gap >= 0
+                if (j not in used and not nxt.label_relation and next_line
                         and _ADDRESS_LINE.search(normalize(nxt.candidate_text))):
+                    if c.label_relation:
+                        # A same-row OCR run may include a distant second
+                        # column even though it starts at the correct x.
+                        right = max(part.box.x + part.box.width for part in related)
+                        aligned_tokens = [token for token in nxt.tokens if token.box.x <= right + h]
+                        if not aligned_tokens:
+                            continue
+                        if len(aligned_tokens) != len(nxt.tokens):
+                            nxt = _candidate(aligned_tokens, None, None, [], 0, h)
+                            if not _ADDRESS_LINE.search(normalize(nxt.candidate_text)):
+                                continue
                     related.append(nxt)
                     used.add(j)
             if len(related) > 1:

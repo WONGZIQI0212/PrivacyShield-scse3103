@@ -135,3 +135,34 @@ def test_unlabelled_public_location_is_not_promoted_to_address():
         OCRToken("b", "81000 Johor", .96, BoundingBox(10, 54, 105, 18), frame, "rapidocr"),
     ]
     assert all(d.category != "ADDRESS" for d in classify(tokens, frame, "rules"))
+
+
+
+def test_slanted_address_continuation_allows_limited_aabb_overlap():
+    from backend.app.ai import classify
+
+    frame = FrameMeta(0, 640, 240, 0, True, 0)
+    rows = [
+        ("Adress：No. 70 Jalan Contoh", 20, 40, 176, 36),
+        ("Taman Simulasi", 22, 67, 90, 28),
+        ("81000 Johor", 23, 76, 168, 36),
+        ("Taman Luar", 241, 76, 105, 24),
+        ("Thank you", 24, 108, 95, 24),
+    ]
+    tokens = [OCRToken(str(i), text, .95, BoundingBox(x, y, width, height), frame, "rapidocr")
+              for i, (text, x, y, width, height) in enumerate(rows)]
+    address, = [c for c in group_tokens(tokens) if c.label_relation]
+    assert address.multiline
+    assert address.candidate_text == "No. 70 Jalan Contoh Taman Simulasi 81000 Johor"
+    assert address.box == BoundingBox(20, 40, 176, 72)
+    assert [d.box for d in classify(tokens, frame, "rules") if d.category == "ADDRESS"] == [address.box]
+
+
+
+
+def test_ocr_address_typo_needs_a_structured_house_prefix():
+    frame = FrameMeta(0, 400, 120, 0, True, 0)
+    token = OCRToken("a", "Adress: maintenance status", .9,
+                     BoundingBox(12, 30, 180, 18), frame, "rapidocr")
+    candidate, = group_tokens([token])
+    assert not candidate.label_relation
