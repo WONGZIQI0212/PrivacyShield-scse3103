@@ -20,7 +20,7 @@ MODEL_MARGIN_FLOOR = .15
 
 
 def ai_versions() -> dict[str, str]:
-    return {"rules": load_rules()["version"], "features": "features_v1", "fusion": "fusion_v2", "model": "lr_my_v1"}
+    return {"rules": load_rules()["version"], "features": "features_v1", "fusion": "fusion_v3", "model": "lr_my_v1"}
 
 
 def _decide(candidate: Candidate, method: str, model_dir: Path, score_observer=None) -> tuple[str, str | None, float, list[Evidence], str | None]:
@@ -65,6 +65,11 @@ def _decide(candidate: Candidate, method: str, model_dir: Path, score_observer=N
     if rule == "UNCERTAIN":
         return "UNCERTAIN", top if top in {"PHONE", "ADDRESS"} else None, scores[top], ev, version
     if top in {"PHONE", "ADDRESS"} and scores[top] >= MODEL_SUPPORT_FLOOR and candidate.label_relation:
+        if top == "PHONE" and not observation.regex_phone:
+            # A phone-like label or strong model score is not corroboration of
+            # digits. Retain the conservative review proposal on partial OCR.
+            ev.append(Evidence("RULE_ML_CONFLICT", "strong", "uncertainty", "phone format uncorroborated"))
+            return "UNCERTAIN", "PHONE", scores[top], ev, version
         ev.append(Evidence("ML_SUPPORT", "moderate", "positive", "model with spatial relation"))
         return top, top, scores[top], ev, version
     return "NON_SENSITIVE", None, scores[top], ev, version

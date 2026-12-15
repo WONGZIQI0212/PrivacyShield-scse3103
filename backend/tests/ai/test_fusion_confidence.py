@@ -169,3 +169,20 @@ def test_ocr_failure_cannot_look_like_a_completed_empty_scan(scan):
     assert result.metadata.coverage == "incomplete"
     assert result.metadata.actual_method is None
     assert result.metadata.warnings == ["OCR_INFERENCE_FAILED"]
+
+
+@pytest.mark.parametrize("label,value", [
+    ("Phone:", "012-XXX XXXX"),
+    ("Contact:", "+68 11 XXX XXXX"),
+    ("Address:", "brief blurred label dispatch notes"),
+])
+def test_model_phone_without_number_format_stays_reviewable(scan, model_scores, label, value):
+    observed = model_scores(PHONE_SCORES)
+    result = scan(FieldOCR(label, value))
+    detection, = result.detections
+    assert not observed[0].regex_phone
+    assert detection.category == "UNCERTAIN" and detection.proposed_category == "PHONE"
+    assert detection.box == VALUE_BOX and detection.needs_review
+    assert "RULE_ML_CONFLICT" in {e.code for e in detection.evidence}
+    model_only, = scan(FieldOCR(label, value), "ml_only").detections
+    assert model_only.category == "PHONE"  # The unguarded ablation remains comparable.
