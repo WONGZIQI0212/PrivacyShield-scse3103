@@ -1,0 +1,117 @@
+{"schema_version":1,"partition":"synthetic_smoke_only","provenance":"Recipient address regions projected from the fictional overlay then visually checked on decoded source frames; negative frames reviewed individually. No actual identity or source media included.","points":[
+  {
+    "clip_id": "29",
+    "sha256": "b858b47e0e797696c9f054846b492c5ac1ed3c24b6ed1eb5ca168749b4e92321",
+    "frame_index": 65,
+    "time_ms": 2167,
+    "kind": "recipient_address",
+    "box_xywh": [
+      229,
+      1253,
+      220,
+      61
+    ]
+  },
+  {
+    "clip_id": "29",
+    "sha256": "b858b47e0e797696c9f054846b492c5ac1ed3c24b6ed1eb5ca168749b4e92321",
+    "frame_index": 69,
+    "time_ms": 2300,
+    "kind": "recipient_address",
+    "box_xywh": [
+      512,
+      1227,
+      215,
+      72
+    ]
+  },
+  {
+    "clip_id": "29",
+    "sha256": "b858b47e0e797696c9f054846b492c5ac1ed3c24b6ed1eb5ca168749b4e92321",
+    "frame_index": 95,
+    "time_ms": 3167,
+    "kind": "parcel_out",
+    "box_xywh": null
+  },
+  {
+    "clip_id": "29",
+    "sha256": "b858b47e0e797696c9f054846b492c5ac1ed3c24b6ed1eb5ca168749b4e92321",
+    "frame_index": 121,
+    "time_ms": 4033,
+    "kind": "parcel_out",
+    "box_xywh": null
+  },
+  {
+    "clip_id": "29",
+    "sha256": "b858b47e0e797696c9f054846b492c5ac1ed3c24b6ed1eb5ca168749b4e92321",
+    "frame_index": 176,
+    "time_ms": 5867,
+    "kind": "recipient_address",
+    "box_xywh": [
+      334,
+      1326,
+      209,
+      59
+    ]
+  },
+  {
+    "clip_id": "38",
+    "sha256": "6c9718eabc057a31c545ecf29441b53dea5c3b2aa7e944f9a6e8693c6f3603d1",
+    "frame_index": 60,
+    "time_ms": 2000,
+    "kind": "recipient_address",
+    "box_xywh": [
+      270,
+      1310,
+      187,
+      69
+    ]
+  },
+  {
+    "clip_id": "38",
+    "sha256": "6c9718eabc057a31c545ecf29441b53dea5c3b2aa7e944f9a6e8693c6f3603d1",
+    "frame_index": 143,
+    "time_ms": 4767,
+    "kind": "address_out",
+    "box_xywh": null
+  },
+  {
+    "clip_id": "38",
+    "sha256": "6c9718eabc057a31c545ecf29441b53dea5c3b2aa7e944f9a6e8693c6f3603d1",
+    "frame_index": 171,
+    "time_ms": 5700,
+    "kind": "recipient_address",
+    "box_xywh": [
+      672,
+      1354,
+      160,
+      69
+    ]
+  },
+  {
+    "clip_id": "43",
+    "sha256": "3da28281753125bd2f4aa6bd029abbe8ff94c46ad11af8c173d26a5ca1a3f9fa",
+    "frame_index": 0,
+    "time_ms": 0,
+    "kind": "recipient_address",
+    "box_xywh": [
+      459,
+      1600,
+      166,
+      45
+    ]
+  },
+  {
+    "clip_id": "43",
+    "sha256": "3da28281753125bd2f4aa6bd029abbe8ff94c46ad11af8c173d26a5ca1a3f9fa",
+    "frame_index": 180,
+    "time_ms": 6000,
+    "kind": "recipient_address",
+    "box_xywh": [
+      470,
+      1604,
+      162,
+      43
+    ]
+  }
+]}

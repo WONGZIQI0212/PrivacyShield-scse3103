@@ -1,0 +1,79 @@
+from dataclasses import replace
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from backend.app.ai.types import BoundingBox
+from evaluation.data.synthetic_video import SyntheticClip
+from evaluation.experiments.synthetic_visibility import (
+    Target, fixed_grid_indices, read_targets, snapshot,
+)
+
+
+CLIP = SyntheticClip("29", Path("fixture.mp4"), "full_edge_exit_return", "a" * 64,
+                     "29", 1080, 1920, 30., 302, 10.067)
+
+
+def target_file(tmp_path, **record_overrides):
+    record = {"clip_id": "29", "sha256": CLIP.sha256, "frame_index": 65,
+              "time_ms": 2167, "kind": "recipient_address", "box_xywh": [229, 1253, 220, 61]}
+    record.update(record_overrides)
+    path = tmp_path / "points.json"
+    path.write_text(json.dumps({"schema_version": 1, "partition": "synthetic_smoke_only",
+                                "points": [record]}), encoding="utf-8")
+    return path
+
+
+def test_targets_tied_to_exact_clip_hash_and_frame(tmp_path):
+    target, = read_targets(target_file(tmp_path), (CLIP,))
+    assert (target.clip, target.frame_index, target.box) == (CLIP, 65, BoundingBox(229, 1253, 220, 61))
+    with pytest.raises(ValueError, match="SYNTHETIC_LABEL_MEDIA_MISMATCH"):
+        read_targets(target_file(tmp_path), (replace(CLIP, sha256="b"*64),))
+
+
+def test_targets_reject_negative_geometry_and_non_fixture_partitions(tmp_path):
+    path = target_file(tmp_path, kind="parcel_out")
+    with pytest.raises(ValueError, match="INVALID_SYNTHETIC_NEGATIVE_BOX"):
+        read_targets(path, (CLIP,))
+    payload = json.loads(path.read_text())
+    payload["partition"] = "final_recorded_test"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="INVALID_SYNTHETIC_LABEL_SCOPE"):
+        read_targets(path, (CLIP,))
+
+
+def test_fixed_grid_does_not_include_brief_off_grid_exposures():
+    grid = fixed_grid_indices([round(i / 30 * 1000) for i in range(302)], 10067)
+    assert grid == set(range(0, 301, 30))
+    assert 65 not in grid and 69 not in grid
+
+
+def result(categories=(), *, status="completed", fallback=False):
+    return SimpleNamespace(
+        metadata=SimpleNamespace(status=status, coverage="full_frame",
+                                 actual_method="rules" if fallback else "hybrid",
+                                 fallback_used=fallback, ocr_engine="rapidocr", processing_ms=42.),
+        detections=[SimpleNamespace(category=category, proposed_category="ADDRESS",
+                                    box=BoundingBox(1, 2, 8, 10),
+                                    text_preview="never output") for category in categories],
+        private_association_hints=["never output"],
+    )
+
+
+def test_addresses_and_review_candidates_are_not_interchangeable():
+    point = Target(CLIP, 65, 2167, "recipient_address", BoundingBox(1, 2, 8, 10))
+    assert snapshot(point, result(["ADDRESS"]), False)["auto_address_hit"]
+    assert not snapshot(point, result(["ADDRESS"], status="low_quality"), False)["auto_address_hit"]
+    assert not snapshot(point, result(["ADDRESS"], fallback=True), False)["auto_address_hit"]
+    observed = snapshot(point, result(["UNCERTAIN"]), False)
+    assert not observed["auto_address_hit"] and observed["uncertain_coverage"]
+    assert "never output" not in json.dumps(observed)
+
+
+def test_parcel_out_has_no_positive_box_score():
+    point = Target(CLIP, 95, 3167, "parcel_out", None)
+    observed = snapshot(point, result(["ADDRESS"]), False)
+    assert observed["address_candidates"] == 1
+    assert observed["auto_address_hit"] is None and observed["best_address_iou"] is None
