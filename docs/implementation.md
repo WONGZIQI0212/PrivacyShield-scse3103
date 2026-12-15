@@ -67,7 +67,7 @@ no raw OCR, private text or video is written into the reports.
 
 ## Measured result and gaps
 
-- **Regressions:** 110 P1 tests and 121 backend tests passed on the local
+- **Regressions:** 111 P1 tests and 122 backend tests passed on the local
   Windows Python 3.11 runtime; the backend run reported one dependency
   deprecation warning, not a failed test.
 - **Fixture intake:** 40 distinct output hashes and 29 fictional label variants
@@ -122,7 +122,12 @@ The examples pass only for the specified label areas. A black region in an
 example is not evidence of automatic detection, real-time coverage, soundtrack
 sanitization, or complete protection of an arbitrary input. The other frames in
 #29 had no marked synthetic print; it is not claimed that unseen risks are clear.
-No source clip or example video was committed to Git.
+No source clip or example video was committed to Git. Black is the color
+chosen for this check, not a design requirement for the released export.
+[Requirements](../REQUIREMENTS.md) and [P3](../P3.md) make fully solid fill
+the default and allow less robust blur/pixelation. The optional live-overlay
+example is not a specification for the saved output. A different opaque fill
+can be evaluated separately; the current fixture checker tests black only.
 
 The output/review JSONs and fixtures stay in separate Downloads folders. Verify
 the rapid example from the repo root with the Design Python environment:
@@ -148,6 +153,20 @@ covered 100%**. This is proposed source-frame geometry, not a finding that
 actual text leaked from either of the two manually reviewed outputs above.
 It is the reason to keep mandatory review and avoid advertising an automatic
 or universal privacy guarantee.
+
+An opt-in M6 review hint now proposes a bounded rectangle (4–18 pixels on each
+axis, clipped to source dimensions) only if a confirmed address or
+ADDRESS-proposed UNCERTAIN already has an address cue, address components,
+and spatial/multiline support without an explicit negative cue. It changes
+neither the detection class nor the production Studio mask. On the same
+synthetic sample, coverage at the seven labelled frames moved from **0/7 full
+to 5/7 full** if the suggested edits were used. #38 at 2.000 s still reached
+only **95.9%** and at 5.700 s it stayed **63.1%** without an eligible suggestion.
+There were **no expansion suggestions in the three out/label-absent frames**.
+These are seven geometric checks, not a false-positive rate or a policy to
+auto-approve; a reviewer must adjust remaining gaps and a renderer must still
+verify output on every covered frame.
+
 
 A separate rerun of **#29 through the current real Studio upload API**
 completed 11/11 CPU RapidOCR/hybrid samples, with no fallback or failed
