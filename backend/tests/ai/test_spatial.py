@@ -56,3 +56,47 @@ def test_inline_value_stops_before_another_field_or_distant_column():
         OCRToken("c", "unrelated", .95, BoundingBox(600, 40, 100, 20), frame, "rapidocr"),
     ]
     assert [c.box for c in group_tokens(tokens)] == [t.box for t in tokens[:2]]
+
+
+
+def test_dense_shipping_fields_do_not_contaminate_multiline_address():
+    frame = FrameMeta(0, 640, 300, 0, True, 0)
+    rows = [
+        ("Recipient Address: No. 18 Jalan Contoh", 10, 30, 222),
+        ("Service Type:", 247, 30, 105),
+        ("Express", 356, 30, 75),
+        ("Taman", 12, 54, 50),
+        ("Contoh", 66, 54, 55),
+        ("Routing Code:", 137, 54, 105),
+        ("ZZ-DEMO", 246, 54, 65),
+        ("81000 Johor", 11, 78, 115),
+        ("Payment: Prepaid", 145, 78, 120),
+        ("Thank you for shopping", 10, 102, 170),
+    ]
+    tokens = [OCRToken(str(i), text, .95, BoundingBox(x, y, width, 20), frame, "rapidocr")
+              for i, (text, x, y, width) in enumerate(rows)]
+    address, = [c for c in group_tokens(tokens) if c.multiline]
+    assert address.candidate_text == "No. 18 Jalan Contoh Taman Contoh 81000 Johor"
+    assert address.box == BoundingBox(10, 30, 222, 68)
+    assert address.context_text.startswith("Recipient Address")
+    assert "Routing" not in address.context_text and "Payment" not in address.context_text
+
+
+def test_same_line_split_phone_excludes_shipping_value():
+    frame = FrameMeta(0, 640, 120, 0, True, 0)
+    rows = [("Tel:", 10, 40), ("012-345", 54, 78), ("6789", 136, 45),
+            ("Hub Code:", 190, 85), ("DEMO", 280, 55)]
+    tokens = [OCRToken(str(i), text, .95, BoundingBox(x, 30, width, 20), frame, "rapidocr")
+              for i, (text, x, width) in enumerate(rows)]
+    candidate, = group_tokens(tokens)
+    assert candidate.candidate_text == "012-345 6789"
+    assert candidate.box == BoundingBox(54, 30, 127, 20)
+
+
+def test_one_ocr_box_with_shipping_and_contact_fields_is_not_dropped():
+    frame = FrameMeta(0, 640, 120, 0, True, 0)
+    token = OCRToken("merged", "Routing Code: TEST | Phone: 012-345 6789",
+                     .95, BoundingBox(10, 30, 300, 20), frame, "rapidocr")
+    candidate, = group_tokens([token])
+    assert [value.box for value in candidate.tokens] == [token.box]
+    assert "012-345 6789" in candidate.candidate_text

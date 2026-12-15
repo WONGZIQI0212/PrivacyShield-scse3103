@@ -1,6 +1,7 @@
 """Group source-coordinate OCR tokens without persisting their text."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from statistics import median
 
@@ -18,6 +19,37 @@ class Candidate:
     distance_normalized: float | None
     label_relation: bool
     multiline: bool = False
+
+
+_FIELD = re.compile(
+    r"^(?:(?:sender|recipient)\s+(?:name|address|phone|contact)|delivery\s+address|"
+    r"tel|phone|contact|telefon|hubungi|address|alamat|penerima|recipient|"
+    r"order|invoice|invois|reference|rujukan|ref)\b"
+)
+_SHIPPING_FIELD = re.compile(
+    r"^(?:service\s+type|routing\s+code|hub\s+code|payment|"
+    r"cod|parcel\s+weight|dimensions|quantity|shipping\s+date|tracking\s+no)\b"
+)
+_ADDRESS_LINE = re.compile(
+    r"\b(?:jalan|lorong|taman|kampung|blok|block|tingkat|level|lot|unit|"
+    r"bandar|kuala|johor|selangor|penang|pulau pinang|perak|kedah|perlis|"
+    r"melaka|pahang|terengganu|kelantan|sabah|sarawak|putrajaya|labuan|"
+    r"negeri sembilan|malaysia|\d{5})\b|^no\.?\s*\d"
+)
+
+
+def _field_boundary(token: OCRToken) -> bool:
+    word = normalize(token.text)
+    return bool(_FIELD.match(word) or _SHIPPING_FIELD.match(word))
+
+
+def _line_run(line: list[OCRToken], h: float) -> list[OCRToken]:
+    result: list[OCRToken] = []
+    for token in line:
+        if _field_boundary(token) or (result and token.box.x - result[-1].box.x - result[-1].box.width > 4 * h):
+            break
+        result.append(token)
+    return result
 
 
 def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
@@ -41,53 +73,67 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
     lines = [sorted(line, key=lambda t: t.box.x) for line in lines]
     lines.sort(key=lambda line: min(t.box.y for t in line))
     candidates: list[Candidate] = []
-    labels = ("tel", "phone", "contact", "telefon", "hubungi", "address", "alamat", "penerima", "recipient", "delivery", "order", "invoice", "invois", "reference", "rujukan", "ref")
     for li, line in enumerate(lines):
         for ti, token in enumerate(line):
             word = normalize(token.text)
-            if any(word.startswith(label) for label in labels):
+            shipping = _SHIPPING_FIELD.match(word)
+            if shipping:
+                # A line-oriented engine may join two different fields in one
+                # box. Keep such a token for conservative review rather than
+                # silently dropping a visibly labelled sensitive field.
+                if re.search(r"\b(?:phone|tel|telefon|address|alamat|contact)\s*:", word[shipping.end():]):
+                    candidates.append(_candidate([token], None, None, lines, li, h))
+                continue
+            if _FIELD.match(word):
                 # A label box can also contain the beginning of a value. Keep
                 # that whole box for review even when OCR splits the rest.
-                prefix, _, tail = token.text.partition(":")
+                _, _, tail = token.text.partition(":")
                 values = []
                 previous = token
                 for other in line[ti + 1:]:
                     gap = other.box.x - (previous.box.x + previous.box.width)
-                    if gap > 4 * h or any(normalize(other.text).startswith(label) for label in labels):
+                    if gap > 4 * h or _field_boundary(other):
                         break
                     values.append(other)
                     previous = other
                 if tail.strip():
-                    base = _candidate([token, *values], lines, li, token, 0)
+                    base = _candidate([token, *values], token, 0, lines, li, h)
                     value = " ".join([tail.strip(), *(v.text for v in values)])
-                    candidates.append(Candidate(base.tokens, value, prefix + " " + base.context_text,
+                    candidates.append(Candidate(base.tokens, value, base.context_text,
                                                 base.box, base.confidence, 0, True))
                     continue
                 if ti + 1 < len(line):
                     if values:
                         gap = values[0].box.x - (token.box.x + token.box.width)
-                        candidates.append(_candidate(values, lines, li, token, max(0, gap) / h))
+                        candidates.append(_candidate(values, token, max(0, gap) / h, lines, li, h))
                     continue
                 if li + 1 < len(lines):
-                    nxt = lines[li + 1]
+                    nxt = _line_run(lines[li + 1], h)
+                    if not nxt:
+                        continue
                     vertical = min(t.box.y for t in nxt) - (token.box.y + token.box.height)
                     aligned = abs(nxt[0].box.x - token.box.x) <= 4 * h
                     if vertical <= 1.8 * h and aligned:
-                        candidates.append(_candidate(nxt, lines, li + 1, token, max(0, vertical) / h))
+                        candidates.append(_candidate(nxt, token, max(0, vertical) / h, lines, li + 1, h))
                 continue
-            if ti == 0 and not any(normalize(t.text).startswith(label) for t in line for label in labels):
-                candidates.append(_candidate(line, lines, li, None, None))
+            if ti == 0:
+                run = _line_run(line, h)
+                if run:
+                    candidates.append(_candidate(run, None, None, lines, li, h))
     # Joining nearby address lines retains all value-token boxes for the private hint.
     merged: list[Candidate] = []
     used: set[int] = set()
     for i, c in enumerate(candidates):
         if i in used:
             continue
-        if any(x in normalize(c.candidate_text) for x in ("jalan", "lorong", "taman", "kampung", "no. ", "unit ")):
+        if _ADDRESS_LINE.search(normalize(c.candidate_text)):
             related = [c]
             for j in range(i + 1, min(i + 3, len(candidates))):
                 nxt = candidates[j]
-                if 0 <= nxt.box.y - (related[-1].box.y + related[-1].box.height) <= 1.8 * h and abs(nxt.box.x - c.box.x) <= 4 * h:
+                if j in used or nxt.label_relation or not _ADDRESS_LINE.search(normalize(nxt.candidate_text)):
+                    continue
+                if (0 <= nxt.box.y - (related[-1].box.y + related[-1].box.height) <= 1.8 * h
+                        and abs(nxt.box.x - c.box.x) <= 2 * h):
                     related.append(nxt)
                     used.add(j)
             if len(related) > 1:
@@ -107,11 +153,21 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
     return unique
 
 
-def _candidate(values: list[OCRToken], lines: list[list[OCRToken]], li: int, label: OCRToken | None, distance: float | None) -> Candidate:
+def _candidate(values: list[OCRToken], label: OCRToken | None, distance: float | None,
+               lines: list[list[OCRToken]], li: int, h: float) -> Candidate:
     box = values[0].box
     for t in values[1:]:
         box = box.union(t.box)
-    nearby = lines[max(0, li - 2):min(len(lines), li + 3)]
-    context = " ".join(t.text for line in nearby for t in line if t not in values)
+    # Retain nearby aligned OCR as context, but never borrow another
+    # explicit field's label. Stop at unrelated document fields or footers.
+    neighbors = []
+    for line in lines[max(0, li - 2):li + 3]:
+        for other in line:
+            if other in values or other == label or _field_boundary(other):
+                continue
+            related = abs(other.box.x - box.x) <= h
+            if related and _ADDRESS_LINE.search(normalize(other.text)):
+                neighbors.append(other.text)
+    context = " ".join(([label.text.partition(":")[0]] if label else []) + neighbors)
     return Candidate(values, " ".join(t.text for t in values), context, box,
                      min(t.confidence for t in values), distance, label is not None)
