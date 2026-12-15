@@ -23,7 +23,7 @@ def ai_versions() -> dict[str, str]:
     return {"rules": load_rules()["version"], "features": "features_v1", "fusion": "fusion_v2", "model": "lr_my_v1"}
 
 
-def _decide(candidate: Candidate, method: str, model_dir: Path) -> tuple[str, str | None, float, list[Evidence], str | None]:
+def _decide(candidate: Candidate, method: str, model_dir: Path, score_observer=None) -> tuple[str, str | None, float, list[Evidence], str | None]:
     rule, ev = rule_decision(candidate.candidate_text, candidate.context_text, method == "format_only")
     if candidate.label_relation:
         ev.append(Evidence("SPATIAL_LABEL_VALUE", "moderate", "positive", "nearby label"))
@@ -38,6 +38,8 @@ def _decide(candidate: Candidate, method: str, model_dir: Path) -> tuple[str, st
         return category, rule if category == "UNCERTAIN" and rule in {"PHONE", "ADDRESS"} else category if category in {"PHONE", "ADDRESS"} else None, candidate.confidence, ev, None
     observation = make_observation(candidate.candidate_text, candidate.context_text, candidate.confidence, candidate.distance_normalized)
     scores, version = predict(observation, model_dir)
+    if score_observer is not None:
+        score_observer(candidate.box, scores.copy())
     ordered = sorted(scores, key=scores.get, reverse=True)
     top, margin = ordered[0], scores[ordered[0]] - scores[ordered[1]]
     if method == "ml_only":
@@ -68,11 +70,12 @@ def _decide(candidate: Candidate, method: str, model_dir: Path) -> tuple[str, st
     return "NON_SENSITIVE", None, scores[top], ev, version
 
 
-def _classify_candidates(candidates: list[Candidate], frame: FrameMeta, method: str, model_dir: Path):
+def _classify_candidates(candidates: list[Candidate], frame: FrameMeta, method: str,
+                         model_dir: Path, score_observer=None):
     detections, hints = [], []
     version = None
     for candidate in candidates:
-        category, proposed, score, ev, version = _decide(candidate, method, model_dir)
+        category, proposed, score, ev, version = _decide(candidate, method, model_dir, score_observer)
         if category == "NON_SENSITIVE":
             continue
         detection = Detection(new_id(), None, category, proposed, max(0., min(1., score)), method,
@@ -120,7 +123,7 @@ def _read_variant(tokens: list[OCRToken], frame: np.ndarray, meta: FrameMeta, en
 
 def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
                roi: BoundingBox | None = None, *, preprocess: bool = True,
-               spatial: bool = True, model_dir: Path | None = None) -> ScanResult:
+               spatial: bool = True, model_dir: Path | None = None, score_observer=None) -> ScanResult:
     """Scan one oriented frame; ablation flags default to the normal pipeline."""
     if method not in METHODS:
         raise ValueError("UNKNOWN_METHOD")
@@ -149,7 +152,8 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
                 _read_variant(tokens, frame_bgr, meta, engine, "roi_upscale", target.box)
                 candidates = _frame_candidates(tokens, spatial=spatial)
         try:
-            detections, hints, used_version = _classify_candidates(candidates, meta, actual, path)
+            detections, hints, used_version = _classify_candidates(
+                candidates, meta, actual, path, score_observer)
             version = used_version or version
         except ModelUnavailable:
             if method not in {"hybrid", "ml_only"}:
