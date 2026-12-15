@@ -186,3 +186,32 @@ def test_model_phone_without_number_format_stays_reviewable(scan, model_scores, 
     assert "RULE_ML_CONFLICT" in {e.code for e in detection.evidence}
     model_only, = scan(FieldOCR(label, value), "ml_only").detections
     assert model_only.category == "PHONE"  # The unguarded ablation remains comparable.
+
+
+def test_uncertain_structured_address_has_bounded_runtime_review_margin(scan, model_scores):
+    model_scores((.05, .15, .80))
+    result = scan(FieldOCR("Alamat:", ADDRESS), "hybrid")
+    detection, = result.detections
+    assert (detection.category, detection.proposed_category) == ("UNCERTAIN", "ADDRESS")
+    assert detection.needs_review
+    assert detection.box == BoundingBox(100, 12, 130, 36)
+    # Preserve the actual unexpanded OCR value extent for the private evidence.
+    assert result.private_association_hints[0].token_boxes == [VALUE_BOX]
+
+
+def test_nearly_full_frame_address_review_geometry_stays_in_frame(monkeypatch):
+    from backend.app.ai.spatial import Candidate
+    from backend.app.ai.types import Evidence
+
+    frame = FrameMeta(0, 100, 100, 0, True, 0)
+    box = BoundingBox(1, 1, 98, 98)
+    token = OCRToken("a", ADDRESS, .92, box, frame, "rapidocr")
+    candidate = Candidate([token], ADDRESS, "Alamat", box, .92, 0.0, True, True)
+    evidence = [
+        Evidence("ADDRESS_COMPONENT_MY", "moderate", "positive", ""),
+        Evidence("CUE_ALAMAT_MS", "strong", "positive", ""),
+    ]
+    covered = fusion._address_review_box(candidate, frame, "UNCERTAIN", "ADDRESS", evidence)
+    assert covered == BoundingBox(0, 0, 100, 100)
+    evidence.append(Evidence("PUBLIC_LOCATION", "strong", "negative", ""))
+    assert fusion._address_review_box(candidate, frame, "UNCERTAIN", "ADDRESS", evidence) == box

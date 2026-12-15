@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import re
+from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
 import numpy as np
@@ -9,7 +11,7 @@ import numpy as np
 from .ml.features import make_observation
 from .ml.infer import ModelUnavailable, load_model, predict
 from .preprocess import choose_variants, prepare_frame, validate_frame
-from .rules import load_rules, normalize, rule_decision
+from .rules import evidence, load_rules, normalize, rule_decision
 from .spatial import Candidate, group_tokens
 from .types import AssociationHint, BoundingBox, Detection, Evidence, FrameMeta, OCRToken, ScanMetadata, ScanResult, new_id
 
@@ -20,7 +22,7 @@ MODEL_MARGIN_FLOOR = .15
 
 
 def ai_versions() -> dict[str, str]:
-    return {"rules": load_rules()["version"], "features": "features_v1", "fusion": "fusion_v3", "model": "lr_my_v1"}
+    return {"rules": load_rules()["version"], "features": "features_v1", "fusion": "fusion_v5", "model": "lr_my_v1"}
 
 
 def _decide(candidate: Candidate, method: str, model_dir: Path, score_observer=None) -> tuple[str, str | None, float, list[Evidence], str | None]:
@@ -75,6 +77,31 @@ def _decide(candidate: Candidate, method: str, model_dir: Path, score_observer=N
     return "NON_SENSITIVE", None, scores[top], ev, version
 
 
+def _address_review_box(candidate: Candidate, frame: FrameMeta, category: str,
+                        proposed: str | None, evidence_items: list[Evidence]) -> BoundingBox:
+    """Conservative review extent for anchored address text, not a confirmed classification."""
+    box = candidate.box
+    if category != "UNCERTAIN" or proposed != "ADDRESS" or not candidate.label_relation:
+        return box
+    codes = {item.code for item in evidence_items}
+    if not codes & ADDRESS_CUES or "ADDRESS_COMPONENT_MY" not in codes or codes & ADDRESS_BLOCKERS:
+        return box
+    if not candidate.multiline:
+        # Do not expand a weak cue with just a single region/street mention.
+        structure = re.findall(
+            r"\b(?:no\.?\s*\d+|unit\s*[a-z0-9-]+|"
+            r"jalan|lorong|taman|kampung|\d{5})\b", normalize(candidate.candidate_text)
+        )
+        if len(set(structure)) < 2:
+            return box
+    height = float(np.median([token.box.height for token in candidate.tokens]))
+    px = max(3, min(20, int(np.ceil(.46 * height))))
+    py = max(3, min(18, int(np.ceil(.40 * height))))
+    x0, y0 = max(0, box.x-px), max(0, box.y-py)
+    x1, y1 = min(frame.width, box.x+box.width+px), min(frame.height, box.y+box.height+py)
+    return BoundingBox(x0, y0, x1-x0, y1-y0)
+
+
 def _classify_candidates(candidates: list[Candidate], frame: FrameMeta, method: str,
                          model_dir: Path, score_observer=None):
     detections, hints = [], []
@@ -83,8 +110,10 @@ def _classify_candidates(candidates: list[Candidate], frame: FrameMeta, method: 
         category, proposed, score, ev, version = _decide(candidate, method, model_dir, score_observer)
         if category == "NON_SENSITIVE":
             continue
+        box = (_address_review_box(candidate, frame, category, proposed, ev)
+               if method == "hybrid" else candidate.box)
         detection = Detection(new_id(), None, category, proposed, max(0., min(1., score)), method,
-                              candidate.box, frame.time_ms, frame.time_ms + 1, ev)
+                              box, frame.time_ms, frame.time_ms + 1, ev)
         detections.append(detection)
         hints.append(AssociationHint(detection.detection_id, normalize(candidate.candidate_text),
                                      [t.box for t in candidate.tokens], candidate.confidence))
@@ -126,6 +155,119 @@ def _read_variant(tokens: list[OCRToken], frame: np.ndarray, meta: FrameMeta, en
             tokens.append(mapped)
 
 
+ADDRESS_CUES = {"CUE_ADDRESS_EN", "CUE_ALAMAT_MS"}
+ADDRESS_BLOCKERS = {
+    "CUE_PHONE_EN", "CUE_TELEFON_MS", "NEGATIVE_ORDER_ID",
+    "NEGATIVE_INVOICE", "NEGATIVE_REFERENCE", "NEGATIVE_PRICE", "PUBLIC_LOCATION",
+}
+POSTCODE = re.compile(r"(?<![0-9])[0-9]{5}(?![0-9])")
+
+
+def _codes(value: str, context: str = "") -> set[str]:
+    return {item.code for item in evidence(value, context)}
+
+
+def _address_retry_region(candidates: list[Candidate], meta: FrameMeta) -> tuple[Candidate, BoundingBox] | None:
+    """Select one small crop when an explicitly labelled address was only partly read."""
+    chosen = []
+    for candidate in candidates:
+        if not candidate.label_relation:
+            continue
+        codes = _codes(candidate.candidate_text, candidate.context_text)
+        if (not codes & ADDRESS_CUES or "ADDRESS_COMPONENT_MY" not in codes
+                or codes & ADDRESS_BLOCKERS):
+            continue
+        postcode = bool(POSTCODE.search(normalize(candidate.candidate_text)))
+        if candidate.multiline and postcode and candidate.confidence >= OCR_CONFIDENCE_FLOOR:
+            continue
+        chosen.append((candidate, postcode))
+    if not chosen:
+        return None
+    target, _ = min(chosen, key=lambda pair: (pair[1], not pair[0].multiline, -pair[0].confidence))
+    box = target.box
+    line_h = int(np.median([token.box.height for token in target.tokens]))
+    x_margin = min(34, max(4, round(box.width * .14)))
+    x, y = max(0, box.x - x_margin), max(0, box.y - min(15, max(3, line_h // 4)))
+    right = min(meta.width, box.x + box.width + x_margin)
+    bottom = min(meta.height, box.y + box.height + min(90, max(12, 2 * line_h)))
+    w, h = right - x, bottom - y
+    if w > min(600, .75 * meta.width) or h > min(320, .75 * meta.height):
+        return None
+    return target, BoundingBox(x, y, w, h)
+
+
+def _same_ink_line(a: BoundingBox, b: BoundingBox) -> bool:
+    intersection = min(a.x + a.width, b.x + b.width) - max(a.x, b.x)
+    center_delta = abs((a.y + a.height / 2) - (b.y + b.height / 2))
+    return (intersection >= .7 * min(a.width, b.width)
+            and min(a.width, b.width) >= .5 * max(a.width, b.width)
+            and center_delta <= .33 * min(a.height, b.height)
+            and min(a.height, b.height) >= .45 * max(a.height, b.height))
+
+
+def _address_read_rank(token: OCRToken) -> tuple[bool, bool, bool, float]:
+    codes = _codes(token.text)
+    return (bool(codes & ADDRESS_CUES), bool(POSTCODE.search(normalize(token.text))),
+            "ADDRESS_COMPONENT_MY" in codes, token.confidence)
+
+
+def _merge_address_retry(tokens: list[OCRToken], extra: list[OCRToken], roi: BoundingBox) -> list[OCRToken]:
+    """Keep stronger address evidence from the crop, not its other printed fields."""
+    merged = tokens[:]
+    for token in sorted(extra, key=lambda item: -item.confidence):
+        box = token.box
+        if not (roi.x <= box.x+box.width/2 < roi.x+roi.width
+                and roi.y <= box.y+box.height/2 < roi.y+roi.height):
+            continue
+        # Reinsert boundaries before known words after OCR joins them.
+        separated = re.sub(r"\b((?i:jalan|lorong|taman|kampung))(?=[A-Z][a-z])", r"\1 ", token.text)
+        text = re.sub(r"(?<!\d)(\d{5})(?=[a-z])", r"\1 ", normalize(separated))
+        token = replace(token, text=text)
+        codes = _codes(token.text)
+        if "ADDRESS_COMPONENT_MY" not in codes or codes & ADDRESS_BLOCKERS:
+            continue
+        overlap = [base for base in merged if _same_ink_line(box, base.box)]
+        if overlap and (any(_codes(base.text) & ADDRESS_BLOCKERS for base in overlap)
+                        or _address_read_rank(token) <= max(_address_read_rank(base) for base in overlap)):
+            continue
+        merged = [base for base in merged if base not in overlap]
+        merged.append(token)
+    return merged
+
+
+def _add_address_evidence(candidates: list[Candidate], target: Candidate, reread: list[Candidate],
+                          roi: BoundingBox) -> list[Candidate]:
+    """Retain every full-frame decision and only grow its box with reobserved continuations."""
+    original = target.box
+    possible = []
+    for candidate in reread:
+        if not candidate.label_relation or not candidate.multiline:
+            continue
+        codes = _codes(candidate.candidate_text, candidate.context_text)
+        if not codes & ADDRESS_CUES or "ADDRESS_COMPONENT_MY" not in codes or codes & ADDRESS_BLOCKERS:
+            continue
+        line = candidate.box
+        if (original.iou(line) < .24 or abs(line.x-original.x) > 20
+                or abs(line.y-original.y) > 15
+                or roi.union(line) != roi):
+            continue
+        widened = original.union(line)
+        if widened == original:
+            continue
+        # The same line may be a little narrower after a cleaner crop, and
+        # that must never remove existing value pixels from a review proposal.
+        gain = widened.width * widened.height - original.width * original.height
+        possible.append((gain, widened, candidate))
+    if not possible:
+        return candidates
+    _, widened, best = max(possible, key=lambda item: item[0])
+    # Only extend geometry. Text and classification are the original full-frame
+    # evidence; retain the raw observed word extents for review provenance.
+    observed = list(dict.fromkeys([*target.tokens, *best.tokens]))
+    grown = replace(target, box=widened, tokens=observed)
+    return [grown if candidate is target else candidate for candidate in candidates]
+
+
 def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
                roi: BoundingBox | None = None, *, preprocess: bool = True,
                spatial: bool = True, model_dir: Path | None = None, score_observer=None) -> ScanResult:
@@ -152,10 +294,27 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
             _read_variant(tokens, frame_bgr, meta, engine, mode, roi)
         candidates = _frame_candidates(tokens, spatial=spatial)
         if preprocess and roi is None and candidates:
-            target = min(candidates, key=lambda c: c.confidence)
-            if target.confidence < OCR_CONFIDENCE_FLOOR:
-                _read_variant(tokens, frame_bgr, meta, engine, "roi_upscale", target.box)
-                candidates = _frame_candidates(tokens, spatial=spatial)
+            request = _address_retry_region(candidates, meta) if spatial else None
+            if request is not None:
+                from .ocr.base import OCRModelError
+
+                target, address = request
+                extra: list[OCRToken] = []
+                try:
+                    _read_variant(extra, frame_bgr, meta, engine, "roi_upscale", address)
+                except OCRModelError:
+                    warnings.append("ADDRESS_ROI_RETRY_FAILED")
+                else:
+                    trial = _merge_address_retry(tokens, extra, address)
+                    if trial != tokens:
+                        candidates = _add_address_evidence(
+                            candidates, target, _frame_candidates(trial, spatial=spatial), address
+                        )
+            else:
+                target = min(candidates, key=lambda c: c.confidence)
+                if target.confidence < OCR_CONFIDENCE_FLOOR:
+                    _read_variant(tokens, frame_bgr, meta, engine, "roi_upscale", target.box)
+                    candidates = _frame_candidates(tokens, spatial=spatial)
         try:
             detections, hints, used_version = _classify_candidates(
                 candidates, meta, actual, path, score_observer)
