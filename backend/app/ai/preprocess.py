@@ -42,10 +42,20 @@ def validate_frame(frame: np.ndarray, meta: FrameMeta, roi: BoundingBox | None =
 def assess_frame(frame: np.ndarray) -> dict[str, float]:
     import cv2
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    small = cv2.resize(gray, (min(320, gray.shape[1]), min(320, gray.shape[0]))) if max(gray.shape) > 320 else gray
+    height, width = gray.shape
+    scale = min(1., 320 / max(height, width))
+    small = (cv2.resize(gray, (max(1, round(width * scale)), max(1, round(height * scale))),
+                        interpolation=cv2.INTER_AREA) if scale < 1 else gray)
+    edges = cv2.Canny(small, 40, 120)
+    # Estimate the height of narrow edge-dense bands; this is a heuristic,
+    # not a text detector. Return zero when there is no usable estimate.
+    active = np.count_nonzero(edges, axis=1) >= max(2, round(small.shape[1] * .02))
+    boundaries = np.flatnonzero(np.diff(np.r_[False, active, False]))
+    runs = boundaries[1::2] - boundaries[::2]
+    runs = runs[(runs >= 2) & (runs <= max(2, small.shape[0] // 3))]
     return {"sharpness": float(cv2.Laplacian(small, cv2.CV_64F).var()),
             "luminance": float(small.mean()), "contrast": float(small.std()),
-            "text_size_estimate": float(max(1, min(small.shape) / 30))}
+            "text_size_estimate": float(np.median(runs) * height / small.shape[0]) if runs.size else 0.}
 
 
 def prepare_frame(frame_bgr: np.ndarray, meta: FrameMeta, mode: str,
@@ -79,8 +89,12 @@ def prepare_frame(frame_bgr: np.ndarray, meta: FrameMeta, mode: str,
 
 def choose_variants(frame: np.ndarray) -> list[str]:
     quality = assess_frame(frame)
+    if quality["contrast"] < 1:
+        return ["original"]
     if quality["sharpness"] < 30:
         return ["original", "unsharp"]
     if quality["contrast"] < 35:
         return ["original", "clahe"]
+    if max(frame.shape[:2]) > 1280 and quality["text_size_estimate"] >= 16:
+        return ["original", "capped"]
     return ["original"]

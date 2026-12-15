@@ -14,10 +14,13 @@ from .spatial import Candidate, group_tokens
 from .types import AssociationHint, BoundingBox, Detection, Evidence, FrameMeta, OCRToken, ScanMetadata, ScanResult, new_id
 
 METHODS = {"format_only", "rules", "ml_only", "hybrid"}
+OCR_CONFIDENCE_FLOOR = .45
+MODEL_SUPPORT_FLOOR = .70
+MODEL_MARGIN_FLOOR = .15
 
 
 def ai_versions() -> dict[str, str]:
-    return {"rules": load_rules()["version"], "features": "features_v1", "fusion": "fusion_v1", "model": "lr_my_v1"}
+    return {"rules": load_rules()["version"], "features": "features_v1", "fusion": "fusion_v2", "model": "lr_my_v1"}
 
 
 def _decide(candidate: Candidate, method: str, model_dir: Path) -> tuple[str, str | None, float, list[Evidence], str | None]:
@@ -26,11 +29,11 @@ def _decide(candidate: Candidate, method: str, model_dir: Path) -> tuple[str, st
         ev.append(Evidence("SPATIAL_LABEL_VALUE", "moderate", "positive", "nearby label"))
     if candidate.multiline:
         ev.append(Evidence("MULTILINE_ADDRESS", "moderate", "positive", "adjacent lines"))
-    if candidate.confidence < .45:
+    if candidate.confidence < OCR_CONFIDENCE_FLOOR:
         ev.append(Evidence("OCR_LOW_CONFIDENCE", "strong", "uncertainty", "low OCR score"))
     if method in {"format_only", "rules"}:
         category = rule
-        if candidate.confidence < .45 and category in {"PHONE", "ADDRESS"}:
+        if candidate.confidence < OCR_CONFIDENCE_FLOOR and category in {"PHONE", "ADDRESS"}:
             category = "UNCERTAIN"
         return category, rule if category == "UNCERTAIN" and rule in {"PHONE", "ADDRESS"} else category if category in {"PHONE", "ADDRESS"} else None, candidate.confidence, ev, None
     observation = make_observation(candidate.candidate_text, candidate.context_text, candidate.confidence, candidate.distance_normalized)
@@ -38,16 +41,20 @@ def _decide(candidate: Candidate, method: str, model_dir: Path) -> tuple[str, st
     ordered = sorted(scores, key=scores.get, reverse=True)
     top, margin = ordered[0], scores[ordered[0]] - scores[ordered[1]]
     if method == "ml_only":
-        category = top if scores[top] >= .7 and margin >= .15 and candidate.confidence >= .45 else "UNCERTAIN"
+        supported = (scores[top] >= MODEL_SUPPORT_FLOOR and margin >= MODEL_MARGIN_FLOOR
+                     and candidate.confidence >= OCR_CONFIDENCE_FLOOR)
+        category = top if supported else "UNCERTAIN"
         return category, top if top in {"PHONE", "ADDRESS"} else None, scores[top], ev, version
     negative = any(e.code in {"NEGATIVE_ORDER_ID", "NEGATIVE_INVOICE", "NEGATIVE_REFERENCE"} for e in ev)
     positive = any(e.code in {"CUE_PHONE_EN", "CUE_TELEFON_MS", "CUE_ADDRESS_EN", "CUE_ALAMAT_MS"} for e in ev)
-    if candidate.confidence < .45 or margin < .15:
+    if candidate.confidence < OCR_CONFIDENCE_FLOOR or margin < MODEL_MARGIN_FLOOR:
         return "UNCERTAIN", rule if rule in {"PHONE", "ADDRESS"} else top if top in {"PHONE", "ADDRESS"} else None, scores[top], ev, version
     if negative and not positive:
         ev.append(Evidence("RULE_ML_CONFLICT", "strong", "negative", "negative field"))
         return "NON_SENSITIVE", None, scores[top], ev, version
     if rule in {"PHONE", "ADDRESS"} and top == rule:
+        if scores[top] < MODEL_SUPPORT_FLOOR:
+            return "UNCERTAIN", rule, scores[top], ev, version
         ev.append(Evidence("RULE_ML_AGREEMENT", "strong", "positive", "rule and model agree"))
         return rule, rule, scores[top], ev, version
     if rule in {"PHONE", "ADDRESS"} and top != rule:
@@ -55,7 +62,7 @@ def _decide(candidate: Candidate, method: str, model_dir: Path) -> tuple[str, st
         return "UNCERTAIN", rule, scores[top], ev, version
     if rule == "UNCERTAIN":
         return "UNCERTAIN", top if top in {"PHONE", "ADDRESS"} else None, scores[top], ev, version
-    if top in {"PHONE", "ADDRESS"} and scores[top] >= .7 and candidate.label_relation:
+    if top in {"PHONE", "ADDRESS"} and scores[top] >= MODEL_SUPPORT_FLOOR and candidate.label_relation:
         ev.append(Evidence("ML_SUPPORT", "moderate", "positive", "model with spatial relation"))
         return top, top, scores[top], ev, version
     return "NON_SENSITIVE", None, scores[top], ev, version
@@ -83,63 +90,82 @@ def classify(tokens: list[OCRToken], frame: FrameMeta, method: str, context: dic
     return _classify_candidates(group_tokens(tokens), frame, method, model_dir)[0]
 
 
+def _frame_candidates(tokens: list[OCRToken], *, spatial: bool) -> list[Candidate]:
+    if spatial:
+        return group_tokens(tokens)
+    # Keep text inside the token unchanged. This ablation removes only
+    # geometry-driven grouping and evidence from neighbouring OCR tokens.
+    return [Candidate([t], t.text, "", t.box, t.confidence, None, False) for t in tokens]
+
+
+def _read_variant(tokens: list[OCRToken], frame: np.ndarray, meta: FrameMeta, engine,
+                  mode: str, roi: BoundingBox | None) -> None:
+    image, transform, _ = prepare_frame(frame, meta, mode, roi)
+    variant_meta = FrameMeta(meta.time_ms, image.shape[1], image.shape[0], meta.source_frame_index,
+                             meta.rotation_applied, meta.source_pts_ms)
+    for token in engine.read(image, variant_meta):
+        box = transform.to_source(token.box, meta.width, meta.height)
+        mapped = OCRToken(token.token_id, token.text, token.confidence, box, meta, engine.engine_id)
+        key = normalize(token.text)
+        for index, previous in enumerate(tokens):
+            if box.iou(previous.box) > .6 and key == normalize(previous.text):
+                # A sharper variant or a targeted reread can raise confidence
+                # without changing the recognised text or source location.
+                if mapped.confidence > previous.confidence:
+                    tokens[index] = mapped
+                break
+        else:
+            tokens.append(mapped)
+
+
 def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
-               roi: BoundingBox | None = None) -> ScanResult:
+               roi: BoundingBox | None = None, *, preprocess: bool = True,
+               spatial: bool = True, model_dir: Path | None = None) -> ScanResult:
+    """Scan one oriented frame; ablation flags default to the normal pipeline."""
     if method not in METHODS:
         raise ValueError("UNKNOWN_METHOD")
+    validate_frame(frame_bgr, meta, roi)
     start = perf_counter()
     coverage = "region_only" if roi else "full_frame"
     warnings: list[str] = []
     actual, fallback, version = method, False, None
+    path = (Path(model_dir) if model_dir is not None
+            else Path(os.environ.get("PRIVACYSHIELD_MODEL_DIR", "models/ml")))
     try:
-        validate_frame(frame_bgr, meta, roi)
         if method in {"hybrid", "ml_only"}:
             try:
-                _, version = load_model(Path(os.environ.get("PRIVACYSHIELD_MODEL_DIR", "models/ml")))
+                _, version = load_model(path)
             except ModelUnavailable:
                 actual, fallback = "rules", True
                 warnings.append("MODEL_UNAVAILABLE")
         tokens: list[OCRToken] = []
-        modes = ["original"] if roi else choose_variants(frame_bgr)
+        modes = choose_variants(frame_bgr) if preprocess and roi is None else ["original"]
         for mode in modes[:2]:
-            image, transform, _ = prepare_frame(frame_bgr, meta, mode, roi)
-            variant_meta = FrameMeta(meta.time_ms, image.shape[1], image.shape[0], meta.source_frame_index,
-                                     meta.rotation_applied, meta.source_pts_ms)
-            variant_tokens = engine.read(image, variant_meta)
-            for t in variant_tokens:
-                box = transform.to_source(t.box, meta.width, meta.height)
-                if not any(box.iou(old.box) > .6 and normalize(t.text) == normalize(old.text) for old in tokens):
-                    tokens.append(OCRToken(t.token_id, t.text, t.confidence, box, meta, engine.engine_id))
-        candidates = group_tokens(tokens)
-        if any(c.confidence < .45 for c in candidates) and roi is None:
+            _read_variant(tokens, frame_bgr, meta, engine, mode, roi)
+        candidates = _frame_candidates(tokens, spatial=spatial)
+        if preprocess and roi is None and candidates:
             target = min(candidates, key=lambda c: c.confidence)
-            image, transform, _ = prepare_frame(frame_bgr, meta, "roi_upscale", target.box)
-            variant_meta = FrameMeta(meta.time_ms, image.shape[1], image.shape[0], meta.source_frame_index,
-                                     meta.rotation_applied, meta.source_pts_ms)
-            for t in engine.read(image, variant_meta):
-                box = transform.to_source(t.box, meta.width, meta.height)
-                if not any(box.iou(old.box) > .6 and normalize(t.text) == normalize(old.text) for old in tokens):
-                    tokens.append(OCRToken(t.token_id, t.text, t.confidence, box, meta, engine.engine_id))
-            candidates = group_tokens(tokens)
+            if target.confidence < OCR_CONFIDENCE_FLOOR:
+                _read_variant(tokens, frame_bgr, meta, engine, "roi_upscale", target.box)
+                candidates = _frame_candidates(tokens, spatial=spatial)
         try:
-            detections, hints, version = _classify_candidates(candidates, meta, actual, Path(os.environ.get("PRIVACYSHIELD_MODEL_DIR", "models/ml")))
+            detections, hints, used_version = _classify_candidates(candidates, meta, actual, path)
+            version = used_version or version
         except ModelUnavailable:
             if method not in {"hybrid", "ml_only"}:
                 raise
-            actual, fallback = "rules", True
+            actual, fallback, version = "rules", True, None
             if "MODEL_UNAVAILABLE" not in warnings:
                 warnings.append("MODEL_UNAVAILABLE")
-            detections, hints, _ = _classify_candidates(candidates, meta, actual, Path("."))
-        status = "low_quality" if candidates and all(c.confidence < .45 for c in candidates) else "completed"
-    except ValueError:
-        raise
+            detections, hints, _ = _classify_candidates(candidates, meta, actual, path)
+        low_quality = candidates and all(c.confidence < OCR_CONFIDENCE_FLOOR for c in candidates)
+        status = "low_quality" if low_quality else "completed"
     except Exception as exc:
         from .ocr.base import OCRModelError
         code = str(exc) if isinstance(exc, OCRModelError) else "OCR_INFERENCE_FAILED"
         warnings.append(code)
         detections, hints, status = [], [], "failed"
-        coverage = "incomplete"
-        actual = None
+        coverage, actual, version = "incomplete", None, None
     metadata = ScanMetadata(status, coverage, method, actual, getattr(engine, "engine_id", None), version,
                             load_rules()["version"], (perf_counter() - start) * 1000, fallback, warnings)
     return ScanResult(meta, detections, metadata, hints)
