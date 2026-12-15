@@ -13,3 +13,4 @@ evaluation/private/
 evaluation/artifacts/*.json
 !evaluation/artifacts/manifest.json
 models/
+evaluation/artifacts/*.sha256

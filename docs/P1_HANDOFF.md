@@ -1,5 +1,7 @@
 # P1 handoff and current readiness
 
+> The follow-up branch adds the evaluation tools without recording or scoring real clips. See [current runbook and remaining evidence](P1_RECORDED_EVALUATION.md). The readiness notes below describe the December 3–4 checkpoint.
+
 Python import path: `backend.app.ai.scan_frame(frame_bgr, meta, engine, method, roi=None)`.
 The adapter is independent of FastAPI. `backend.app.ai.types` defines contract-v3
 internal values. P3 must serialize only `detections` and `metadata`; discard
