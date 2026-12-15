@@ -79,6 +79,26 @@ def fixed_grid_indices(times: list[int], duration_ms: int) -> set[int]:
     return {min(bisect_left(times, t), len(times) - 1) for t in range(0, duration_ms, 1000)}
 
 
+def covered_area_fraction(target: BoundingBox, proposals: list[BoundingBox]) -> float:
+    """Exact rectangular union intersected with the reviewed target, not render evidence."""
+    pieces = []
+    for box in proposals:
+        x0, y0 = max(target.x, box.x), max(target.y, box.y)
+        x1 = min(target.x + target.width, box.x + box.width)
+        y1 = min(target.y + target.height, box.y + box.height)
+        if x0 < x1 and y0 < y1:
+            pieces.append((x0, y0, x1, y1))
+    x_edges = sorted({x for left, _, right, _ in pieces for x in (left, right)})
+    area = 0
+    for left, right in zip(x_edges, x_edges[1:]):
+        spans = sorted((top, bottom) for x0, top, x1, bottom in pieces if x0 <= left and right <= x1)
+        floor = 0
+        for top, bottom in spans:
+            area += (right - left) * max(0, bottom - max(floor, top))
+            floor = max(floor, bottom)
+    return area / (target.width * target.height)
+
+
 def snapshot(target: Target, result, on_upload_grid: bool) -> dict:
     """Only allowlisted fields leave inference; never export text or association hints."""
     info = result.metadata
@@ -88,7 +108,12 @@ def snapshot(target: Target, result, on_upload_grid: bool) -> dict:
     )
     categories = Counter(d.category for d in result.detections)
     views = {"ADDRESS": None, "UNCERTAIN": None}
+    union = None
     if target.box is not None:
+        union = covered_area_fraction(target.box, [
+            d.box for d in result.detections if d.category == "ADDRESS"
+            or (d.category == "UNCERTAIN" and d.proposed_category in (None, "ADDRESS"))
+        ])
         views = {
             category: max((
                 target.box.iou(d.box) for d in result.detections if d.category == category
@@ -115,6 +140,8 @@ def snapshot(target: Target, result, on_upload_grid: bool) -> dict:
         "best_uncertain_address_iou": round(views["UNCERTAIN"], 4) if target.box else None,
         "auto_address_hit": completed and views["ADDRESS"] >= MATCH_IOU if target.box else None,
         "uncertain_coverage": views["UNCERTAIN"] >= MATCH_IOU if target.box else None,
+        "review_proposal_area_fraction": round(union, 6) if union is not None else None,
+        "review_proposals_cover_target": union == 1.0 if union is not None else None,
     }
 
 
@@ -148,6 +175,9 @@ def run_probe(targets: tuple[Target, ...], engine) -> dict:
             "address_target_frame_count": len(present),
             "auto_address_hits": sum(row["auto_address_hit"] for row in present),
             "uncertain_address_coverage": sum(row["uncertain_coverage"] for row in present),
+            "target_frames_fully_in_review_proposals": sum(
+                row["review_proposals_cover_target"] for row in present
+            ),
             "out_frames": len(absent),
             "out_frames_with_any_address_candidate": sum(row["address_candidates"] > 0 for row in absent),
             "rows": rows,
@@ -155,6 +185,7 @@ def run_probe(targets: tuple[Target, ...], engine) -> dict:
                 "Manually checked synthetic spot samples, not recorded validation or held-out evidence.",
                 "The recipient address alone is labelled, so other candidates are not called false positives.",
                 "The uncued fixed upload grid is an approximation of normal Studio sampling, not masking.",
+                "Review proposal coverage is rectangular geometry, not confirmation or burned-in pixels.",
                 "No numeric phone positive and no rendered/real-time leakage measurement.",
             ]}
 

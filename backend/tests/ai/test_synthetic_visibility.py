@@ -85,3 +85,25 @@ def test_region_only_is_reported_but_cannot_count_as_full_frame_confirmed():
     scan.metadata.coverage = "region_only"
     observed = snapshot(point, scan, False)
     assert observed["coverage"] == "region_only" and not observed["auto_address_hit"]
+
+
+def test_overlapping_proposals_are_a_union_not_a_sum():
+    from evaluation.experiments.synthetic_visibility import covered_area_fraction
+
+    target = BoundingBox(10, 10, 10, 10)
+    left = BoundingBox(9, 10, 7, 10)
+    overlaps = BoundingBox(14, 10, 5, 10)
+    assert covered_area_fraction(target, [left, overlaps, left]) == .9
+    assert covered_area_fraction(target, [left, overlaps, BoundingBox(19, 5, 5, 20)]) == 1.0
+    assert covered_area_fraction(target, [BoundingBox(30, 20, 8, 8)]) == 0.0
+
+
+def test_uncertain_address_review_covers_without_confirming_address():
+    point = Target(CLIP, 65, 2167, "recipient_address", BoundingBox(1, 2, 8, 10))
+    scan = result(["UNCERTAIN"])
+    observation = snapshot(point, scan, False)
+    assert observation["review_proposals_cover_target"]
+    assert observation["review_proposal_area_fraction"] == 1.0
+    assert not observation["auto_address_hit"]
+    scan.detections[0].proposed_category = "PHONE"
+    assert snapshot(point, scan, False)["review_proposal_area_fraction"] == 0.0
