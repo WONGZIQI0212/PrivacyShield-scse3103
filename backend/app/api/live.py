@@ -73,12 +73,21 @@ async def live(ws: WebSocket):
         await ws.accept()
         hello = Hello.model_validate_json(await asyncio.wait_for(ws.receive_text(), 10))
         last = -1
+        newest_ms = -1.0
         while True:
             item = Frame.model_validate_json(await asyncio.wait_for(ws.receive_text(), 45))
             if item.seq <= last or not state.store.owner(token):
                 raise ValueError()
             last = item.seq
-            response = await run_in_threadpool(infer, state.worker, hello, item)
+            if item.captured_monotonic_ms <= newest_ms:
+                response = dict(type="result", seq=item.seq, frame_width=hello.width, frame_height=hello.height,
+                                detections=[], scan=dict(status="skipped", coverage="unscanned",
+                                requested_method="hybrid", actual_method=None, ocr_engine=None,
+                                model_version=None, rules_version=None, processing_ms=0,
+                                fallback_used=False, warnings=["FRAME_DROPPED"]))
+            else:
+                newest_ms = item.captured_monotonic_ms
+                response = await run_in_threadpool(infer, state.worker, hello, item)
             del item
             await ws.send_json(response)
     except WebSocketDisconnect:

@@ -2,10 +2,31 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from statistics import median
 
 from .types import BoundingBox, OCRToken
 from .rules import normalize
+
+LABEL_PREFIX_RE = re.compile(
+    r"^\s*((?:no\.?\s*)?(?:tel(?:ephone|efon)?|phone|contact|mobile|hubungi|hp|h/p|whatsapp|"
+    r"delivery(?:\s+address)?|address|alamat|penerima|recipient|kediaman|residence|"
+    r"order(?:\s*(?:id|no))?|pesanan|invois|invoice|reference|rujukan|ref))\b"
+    r"(?:\s*[:;.]\s*(.*)|\s+(.+))?$",
+    re.IGNORECASE,
+)
+ADDRESS_HINT_RE = re.compile(
+    r"\b(?:no\.?\s*\d|unit\s*[a-z0-9-]|jalan|lorong|taman|kampung|bandar|blok|block|tingkat|lot\s*\d)"
+)
+
+
+def _split_label(text: str) -> tuple[str, str] | None:
+    match = LABEL_PREFIX_RE.match(text)
+    if not match:
+        return None
+    prefix = match.group(1).strip()
+    tail = (match.group(2) if match.group(2) is not None else match.group(3) or "").strip()
+    return prefix, tail
 
 
 @dataclass(frozen=True)
@@ -41,25 +62,24 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
     lines = [sorted(line, key=lambda t: t.box.x) for line in lines]
     lines.sort(key=lambda line: min(t.box.y for t in line))
     candidates: list[Candidate] = []
-    labels = ("tel", "phone", "contact", "telefon", "hubungi", "address", "alamat", "penerima", "recipient", "delivery", "order", "invoice", "invois", "reference", "rujukan", "ref")
     for li, line in enumerate(lines):
         for ti, token in enumerate(line):
-            word = normalize(token.text)
-            if any(word.startswith(label) for label in labels):
+            split = _split_label(token.text)
+            if split is not None:
                 # A label box can also contain the beginning of a value. Keep
                 # that whole box for review even when OCR splits the rest.
-                prefix, _, tail = token.text.partition(":")
+                prefix, tail = split
                 values = []
                 previous = token
                 for other in line[ti + 1:]:
                     gap = other.box.x - (previous.box.x + previous.box.width)
-                    if gap > 4 * h or any(normalize(other.text).startswith(label) for label in labels):
+                    if gap > 4 * h or _split_label(other.text) is not None:
                         break
                     values.append(other)
                     previous = other
-                if tail.strip():
+                if tail:
                     base = _candidate([token, *values], lines, li, token, 0)
-                    value = " ".join([tail.strip(), *(v.text for v in values)])
+                    value = " ".join([tail, *(v.text for v in values)])
                     candidates.append(Candidate(base.tokens, value, prefix + " " + base.context_text,
                                                 base.box, base.confidence, 0, True))
                     continue
@@ -75,7 +95,7 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                     if vertical <= 1.8 * h and aligned:
                         candidates.append(_candidate(nxt, lines, li + 1, token, max(0, vertical) / h))
                 continue
-            if ti == 0 and not any(normalize(t.text).startswith(label) for t in line for label in labels):
+            if ti == 0 and not any(_split_label(t.text) is not None for t in line):
                 candidates.append(_candidate(line, lines, li, None, None))
     # Joining nearby address lines retains all value-token boxes for the private hint.
     merged: list[Candidate] = []
@@ -83,7 +103,7 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
     for i, c in enumerate(candidates):
         if i in used:
             continue
-        if any(x in normalize(c.candidate_text) for x in ("jalan", "lorong", "taman", "kampung", "no. ", "unit ")):
+        if ADDRESS_HINT_RE.search(normalize(c.candidate_text)):
             related = [c]
             for j in range(i + 1, min(i + 3, len(candidates))):
                 nxt = candidates[j]

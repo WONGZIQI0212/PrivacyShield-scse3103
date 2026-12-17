@@ -159,16 +159,54 @@ class Analysis(DTO):
     warnings: list[str] = []
 
 
+class Track(DTO):
+    track_id: UUID4 = Field(default_factory=uuid4)
+    category: Sensitive | None
+    proposed_category: Sensitive | None
+    start_ms: Nat
+    end_ms: Pos
+    last_seen_ms: Nat
+    confidence: Score
+    state: Literal["active", "occluded", "lost", "expired"] = "active"
+    detection_ids: list[UUID4] = []
+    gap_interval_ids: list[UUID4] = []
+
+
+class Issue(DTO):
+    issue_id: UUID4 = Field(default_factory=uuid4)
+    start_ms: Nat
+    end_ms: Pos
+    category: Category
+    proposed_category: Sensitive | None
+    box: Box
+    reason: Literal["residual_ocr", "mask_gap", "render_mismatch", "scan_failure"]
+    confidence: Score
+    resolved: bool = False
+
+
 class Verification(DTO):
-    # This release cannot verify or authorize exports.
-    status: Literal["not_run"] = "not_run"
-    checked_frame_count: Literal[0] = 0
-    checked_interval_count: Literal[0] = 0
-    issues: list = Field(default_factory=list, max_length=0)
+    status: Literal["not_run", "running", "passed", "needs_review", "failed"] = "not_run"
+    checked_frame_count: Nat = 0
+    checked_interval_count: Nat = 0
+    issues: list[Issue] = []
     method_versions: dict[str, str] = {}
-    started_at: None = None
-    finished_at: None = None
-    limitations: list[str] = ["Design preview only. No protected output has been generated."]
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    limitations: list[str] = ["Sampled OCR may miss text. Inspect the rendered video before confirmation."]
+
+
+class Revision(DTO):
+    revision: Nat
+
+
+class Confirmation(Revision):
+    confirm_reviewed: bool = Field(strict=True)
+
+
+class Resolution(Revision):
+    issue_ids: list[UUID4] = Field(min_length=1)
+    action: Literal["re_edit", "dismiss_false_positive"]
+    note: str = Field(default="", max_length=500)
 
 
 class Created(DTO):
@@ -179,14 +217,15 @@ class Created(DTO):
 class Job(DTO):
     schema_version: Literal[3] = 3
     job_id: UUID4
-    status: Literal["queued", "validating", "analyzing", "review_required", "failed"] = "queued"
+    status: Literal["queued", "validating", "analyzing", "review_required", "rendering",
+                    "verifying", "verification_review", "ready_for_confirmation", "ready", "failed"] = "queued"
     progress: Score = 0.0
     revision: Nat = 0
     review_complete: bool = False
-    user_confirmed: Literal[False] = False
+    user_confirmed: bool = False
     video: Video
     detections: list[Detection] = []
-    tracks: list = Field(default_factory=list, max_length=0)
+    tracks: list[Track] = []
     masks: list[Mask] = []
     review_intervals: list[Interval] = []
     capture_events: list[CaptureEvent] = []
@@ -215,3 +254,31 @@ class Review(DTO):
 class Saved(DTO):
     revision: Nat
     job: Job
+
+
+class StoredJob(Job):
+    """Private metadata persisted in SQLite, filtered from public Job responses."""
+    baseline: list[Mask] = []
+    sampling: Literal["fixed", "fixed2", "adaptive"] = "fixed"
+    scans: dict[int, str] = {}
+    cuts: list[int] = []
+    timings: dict[str, datetime] = {}
+    versions: dict[str, str] = {}
+    dispositions: list[Issue] = []
+    output_hash: str | None = None
+
+
+class Report(DTO):
+    schema_version: Literal[3] = 3
+    job_id: UUID4
+    generated_at: datetime
+    input_video: dict[str, int]
+    audio_preservation: Literal["preserved", "unsupported", "not_present"]
+    counts: dict[str, Nat]
+    method_versions: dict[str, str]
+    verification: Verification
+    user_review_complete: bool
+    user_confirmed: bool
+    timeline: dict[str, datetime | None]
+    processing_ms: dict[str, Nat]
+    limitations: list[str]

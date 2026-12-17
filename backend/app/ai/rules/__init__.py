@@ -30,8 +30,8 @@ def load_rules() -> dict:
 def normalize(text: str) -> str:
     text = unicodedata.normalize("NFKC", text).casefold()
     text = re.sub(r"\s+", " ", text).strip()
-    # Repair OCR O only adjacent to a numeric character, never in words.
-    return re.sub(r"(?<=\d)o|o(?=\d)", "0", text)
+    # Repair OCR O runs adjacent to numeric characters, never in words.
+    return re.sub(r"(?<=\d)o+|o+(?=\d)", lambda m: "0" * len(m.group(0)), text)
 
 
 def evidence(candidate: str, context: str = "") -> list[Evidence]:

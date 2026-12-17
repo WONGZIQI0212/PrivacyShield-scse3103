@@ -2,9 +2,9 @@
 
 **404SleepNotFound / Semester 1, 2026/27 / Design milestone, 21 December 2026**
 
-A student can upload a staged MP4 or WebM, wait for local OCR, inspect suggested phone and address masks, make a correction and reload the saved review. This branch connects the existing P1 engine to the P2 studio using the P3 FastAPI service. The original clip remains unprotected. The Design build blocks rendering and export.
+The local development build connects P1 inference, P2 Studio and P3 video processing. Upload a staged clip, review tracked masks, render a separate MP4, inspect verification findings and explicitly confirm before download. The original stays unchanged.
 
-**Start with the [runnable proof of concept](docs/PROOF_OF_CONCEPT.md).** It generates its own fictitious clips. The [P3 handoff](docs/P3_HANDOFF.md) describes the API, tests and remaining integration work. See [documentation index](docs/INDEX.md) for the design record and [checklist](docs/P3_CHECKLIST.md) for deadlines.
+**Start with the [current pipeline guide and acceptance checklist](docs/P3_VIDEO_PIPELINE.md).** See the [P3 accuracy comparison](docs/P3_ACCURACY.md) for the synthetic baseline and updated results. The [13 December demonstration](docs/PROOF_OF_CONCEPT.md) and [Design handoff](docs/P3_HANDOFF.md) describe the earlier checkpoint.
 
 ## Start here
 
@@ -62,7 +62,7 @@ Use 64-bit Python 3.11 or 3.12 and Node 22.12 or newer. The scripts use one proj
 .\scripts\test.ps1 -Smoke
 ```
 
-For Python 3.12 pass the executable path to setup with `-Python`. Open separate PowerShell terminals for `.\scripts\run-backend.ps1` and `.\scripts\run-frontend.ps1`, then visit http://127.0.0.1:5173. Keep the server on loopback. Use `.\scripts\test.ps1 -Browser` with port 5173 free for the automated Edge walkthrough. Read [the demo guide](docs/PROOF_OF_CONCEPT.md) for setup options and limitations.
+For Python 3.12 pass the executable path to setup with `-Python`. Open separate PowerShell terminals for `.\scripts\run-backend.ps1` and `.\scripts\run-frontend.ps1`, then visit http://127.0.0.1:5173. Keep the server on loopback. Use `.\scripts\test.ps1 -Browser` with port 15173 free for the automated Edge walkthrough. See [current testing notes](docs/P3_VIDEO_PIPELINE.md) for setup options and limitations.
 
 ## Fixed exclusions and only two optional extensions
 
@@ -81,4 +81,4 @@ verification/export presentation, sampled camera, recording, PWA and the
 evaluation dashboard while retaining the supplied UI. See
 [frontend/README.md](frontend/README.md) for run/test commands and
 [docs/P2_HANDOFF.md](docs/P2_HANDOFF.md) for evidence and outstanding P3/provider,
-measured-artifact and physical-device acceptance. The Design service now supports real upload and saved review. See the [current handoff](docs/P3_HANDOFF.md) for tested boundaries.
+measured-artifact and physical-device acceptance.

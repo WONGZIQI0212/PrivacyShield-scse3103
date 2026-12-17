@@ -788,7 +788,9 @@ export default function Studio({
                     .map((warning) =>
                       warning === "FIXED_SAMPLES_NO_TRACKING"
                         ? "Masks use sampled positions. Inspect movement between samples."
-                        : warning,
+                        : warning === "SLOW_OCR"
+                          ? "Text recognition is slow. Required full scans continue while optional retries are limited."
+                          : warning,
                     )
                     .join(" ")}
                 </p>

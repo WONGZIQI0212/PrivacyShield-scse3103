@@ -45,3 +45,26 @@ def test_roi_coverage_and_low_quality():
     roi = BoundingBox(5, 5, 150, 50)
     result = scan_frame(frame, meta, FakeEngine("Tel: 012-345 6789"), "rules", roi)
     assert result.metadata.coverage == "region_only"
+
+
+def test_variant_replaces_garbled_low_confidence_read():
+    class ImprovingEngine:
+        engine_id = "rapidocr"
+        model_version = "test"
+
+        def __init__(self):
+            self.calls = 0
+
+        def read(self, frame_bgr, meta, roi=None):
+            self.calls += 1
+            if self.calls == 1:
+                return [OCRToken("a", "Tel: O12-34S 6789", .32, BoundingBox(10, 10, 150, 20), meta, self.engine_id)]
+            box = BoundingBox(1, 1, max(1, meta.width - 2), max(1, meta.height - 2)) if meta.width < 250 else BoundingBox(10, 10, 150, 20)
+            return [OCRToken("b", "Tel: 012-345 6789", .94, box, meta, self.engine_id)]
+
+    frame = np.full((120, 320, 3), 245, dtype=np.uint8)
+    meta = FrameMeta(0, 320, 120, 0, True, 0)
+    result = scan_frame(frame, meta, ImprovingEngine(), "rules")
+    assert len(result.detections) == 1
+    assert result.detections[0].category == "PHONE"
+    assert result.detections[0].confidence >= .9

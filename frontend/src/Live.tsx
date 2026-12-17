@@ -398,6 +398,7 @@ export default function Live({
     try {
       const events = recorder.current.freeze();
       const id = await api.upload(clip.file, {
+        sampling: "adaptive",
         signal: abort.signal,
         capture_events: events,
         onProgress: setUploadProgress,

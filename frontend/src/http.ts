@@ -61,6 +61,7 @@ export const saved = z
   .refine((v) => v.revision === v.job.revision);
 const jid = (id: string) => `/jobs/${encodeURIComponent(z.uuid().parse(id))}`;
 export type UploadOptions = {
+  sampling?: "fixed" | "fixed2" | "adaptive";
   signal?: AbortSignal;
   onProgress?: (p: number) => void;
   capture_events?: CaptureRiskEvent[];
@@ -106,7 +107,9 @@ export class HttpApi {
       const xhr = new XMLHttpRequest(),
         abort = () => xhr.abort(),
         clean = () => options.signal?.removeEventListener("abort", abort);
-      xhr.open("POST", "/api/v1/jobs");
+      const query = options.sampling && options.sampling !== "fixed"
+        ? "?sampling=" + options.sampling : "";
+      xhr.open("POST", "/api/v1/jobs" + query);
       xhr.timeout = 120000;
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) options.onProgress?.(e.loaded / e.total);
