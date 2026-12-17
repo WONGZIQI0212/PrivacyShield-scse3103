@@ -46,6 +46,18 @@ def region(frame, b):
     return frame[b.y:b.y+b.height, b.x:b.x+b.width]
 
 
+def _feather_alpha(w: int, h: int, margin: int) -> np.ndarray | None:
+    """Build a soft border alpha mask (1.0 inside the core, tapering at outer edges)."""
+    if margin <= 0 or w < margin * 2 + 2 or h < margin * 2 + 2:
+        return None
+    ax = np.ones(w, dtype=np.float32)
+    ay = np.ones(h, dtype=np.float32)
+    ramp = np.linspace(0.15, 1.0, margin, dtype=np.float32)
+    ax[:margin], ax[-margin:] = ramp, ramp[::-1]
+    ay[:margin], ay[-margin:] = ramp, ramp[::-1]
+    return np.outer(ay, ax)[:, :, None]
+
+
 def protect(image, masks, t):
     # Apply opaque masks last so overlapping effects cannot undo them.
     for m in sorted(masks, key=lambda m: m.style == "solid"):
@@ -55,13 +67,23 @@ def protect(image, masks, t):
         roi = region(image, b)
         if m.style == "solid":
             roi[:] = 0
-        elif m.style == "blur":
-            roi[:] = cv2.GaussianBlur(roi, (0, 0), m.strength*2, borderType=cv2.BORDER_REPLICATE)
+            continue
+        if m.style == "blur":
+            sigma = min(48.0, max(m.strength * 2.5, b.height * (0.22 + 0.08 * m.strength)))
+            effect = cv2.GaussianBlur(roi, (0, 0), sigma, borderType=cv2.BORDER_REPLICATE)
+            margin = min(10, max(2, round(min(b.width, b.height) * 0.14)))
         else:
-            scale = 4*m.strength
-            blocks = cv2.resize(roi, (max(1, b.width//scale), max(1, b.height//scale)),
+            block = max(4 * m.strength, round(b.height * (0.16 + 0.06 * m.strength)))
+            blocks = cv2.resize(roi, (max(2, b.width // block), max(2, b.height // block)),
                                 interpolation=cv2.INTER_AREA)
-            roi[:] = cv2.resize(blocks, (b.width, b.height), interpolation=cv2.INTER_NEAREST)
+            effect = cv2.resize(blocks, (b.width, b.height), interpolation=cv2.INTER_NEAREST)
+            margin = min(6, max(1, round(min(b.width, b.height) * 0.08)))
+        alpha = _feather_alpha(b.width, b.height, margin)
+        if alpha is None:
+            roi[:] = effect
+        else:
+            roi[:] = np.clip(effect.astype(np.float32) * alpha + roi.astype(np.float32) * (1.0 - alpha),
+                             0, 255).astype(np.uint8)
 
 
 def encode(job, source, temp, probe, save, stop):

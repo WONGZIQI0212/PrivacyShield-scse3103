@@ -95,3 +95,22 @@ def test_uncertain_track_stays_tracked_and_upgrades_without_overlap():
     assert len(job.tracks) == 1
     assert job.tracks[0].category == "PHONE"
     assert m1.end_ms == 100 and m2.start_ms == 100
+
+
+def test_protect_scales_blur_and_pixelate_with_feathered_edges():
+    from backend.app.video.output import protect
+
+    base = np.full((180, 320, 3), 240, np.uint8)
+    cv2.putText(base, "012-345 6789", (50, 105), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (10, 10, 10), 2)
+    box = Box(x=40, y=65, width=230, height=55)
+    for style in ("blur", "pixelate", "solid"):
+        frame = base.copy()
+        mask = Mask(mask_id=uuid4(), source_detection_id=None, track_id=None, category="PHONE",
+                    proposed_category="PHONE", style=style, start_ms=0, end_ms=100,
+                    review_status="accepted", strength=1,
+                    keyframes=[Keyframe(time_ms=0, box=box, source="user")])
+        protect(frame, [mask], 0)
+        assert not np.array_equal(frame[65:120, 40:270], base[65:120, 40:270])
+        assert np.array_equal(frame[:60, :], base[:60, :])
+        if style == "solid":
+            assert frame[65:120, 40:270].mean() == 0

@@ -33,7 +33,7 @@ def open_video(path):
 
 
 def dimensions(width, height):
-    if not (0 < max(width, height) <= 1920 and 0 < min(width, height) <= 1080):
+    if not (width > 0 and height > 0):
         raise InvalidMedia()
 
 

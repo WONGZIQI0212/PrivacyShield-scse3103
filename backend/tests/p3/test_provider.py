@@ -530,3 +530,38 @@ def test_unseen_flash_blocks_export_even_if_analysis_empty(ctx, tmp_path):
     assert checked["status"] == "verification_review"
     assert checked["verification"]["issues"][0]["start_ms"] == 100
     assert c.get(url+"/export").status_code == 409
+
+
+def test_accepts_above_1080p_and_persists_edited_mask_size_to_output(ctx, tmp_path):
+    large = tmp_path/"large.mp4"
+    with av.open(str(large), "w", format="mp4") as out:
+        stream = out.add_stream("libx264", rate=10)
+        stream.width, stream.height, stream.pix_fmt = 2048, 1200, "yuv420p"
+        frame = av.VideoFrame.from_ndarray(np.full((1200, 2048, 3), 240, np.uint8), format="bgr24")
+        for _ in range(10):
+            out.mux(stream.encode(frame))
+        out.mux(stream.encode())
+    assert inspect_video(large, "mp4").video.width == 2048
+
+    c, engine, _, store = ctx
+    url, job = completed(ctx)
+    review = json.loads(json.dumps(payload(job)))
+    edited = {"x": 0, "y": 0, "width": 200, "height": 80}
+    for m in review["masks"]:
+        m["review_status"] = "edited"
+        for k in m["keyframes"]:
+            k["box"] = edited
+            k["source"] = "user"
+    for r in review["detection_reviews"]:
+        r["decision"] = "edited"
+    assert c.put(url+"/review", json=review).status_code == 200
+    saved = c.get(url).json()
+    assert saved["masks"][0]["keyframes"][0]["box"] == edited
+    engine.mode = "empty"
+    checked = render_and_wait(c, url, saved["revision"])
+    assert checked["status"] == "ready_for_confirmation", checked["error"]
+    assert c.post(url+"/confirm", json=dict(revision=saved["revision"], confirm_reviewed=True)).status_code == 200
+    path = store.media(job["job_id"], ".mp4")
+    with av.open(str(path)) as video:
+        frames = [f.to_ndarray(format="bgr24") for f in video.decode(video=0)]
+        assert all(f[0:80, 0:200].mean() < 5 for f in frames)

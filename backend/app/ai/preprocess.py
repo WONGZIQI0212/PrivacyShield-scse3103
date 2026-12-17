@@ -30,10 +30,12 @@ class CoordinateTransform:
         return BoundingBox(x1, y1, max(1, x2 - x1), max(1, y2 - y1))
 
 
-def validate_frame(frame: np.ndarray, meta: FrameMeta, roi: BoundingBox | None = None, max_side: int = 4096) -> None:
+def validate_frame(frame: np.ndarray, meta: FrameMeta, roi: BoundingBox | None = None, max_side: int | None = None) -> None:
     if not isinstance(frame, np.ndarray) or frame.dtype != np.uint8 or frame.ndim != 3 or frame.shape[2] != 3:
         raise ValueError("INVALID_FRAME")
-    if frame.shape[:2] != (meta.height, meta.width) or not 0 < meta.width <= max_side or not 0 < meta.height <= max_side:
+    if frame.shape[:2] != (meta.height, meta.width) or meta.width <= 0 or meta.height <= 0:
+        raise ValueError("INVALID_DIMENSIONS")
+    if max_side is not None and (meta.width > max_side or meta.height > max_side):
         raise ValueError("INVALID_DIMENSIONS")
     if roi:
         roi.validate(meta.width, meta.height)
