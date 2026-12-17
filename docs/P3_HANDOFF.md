@@ -1,5 +1,7 @@
 # P3 integration handoff · Design milestone
 
+> Historical Design checkpoint. See the [15 December video pipeline](P3_VIDEO_PIPELINE.md) for current features, test results and open release checks.
+
 **Owner:** Wong Zi Qi, backend and video intelligence. **Integrated checkpoint:** 2bb16fa on `p3/design-dec21`. **Review date:** 13 December 2026.
 
 Run the [demonstration](PROOF_OF_CONCEPT.md) from the repository root. The Design profile connects real inference and the browser editor. It cannot export a protected video. P1 and P2 handoffs describe earlier work on main.

@@ -1,5 +1,7 @@
 # P3 work list — backend and video intelligence
 
+> Historical Design checkpoint. See the [15 December video pipeline](P3_VIDEO_PIPELINE.md) for current features, test results and open release checks.
+
 **Wong Zi Qi · Product Owner · SCSE3103 · 13 December 2026**
 
 Design is due **21 December 2026**. The working prototype, report and demonstration are due **21 January 2027**. December engineering dates below are working targets. Start with the contract and a single valid clip while the report is being reviewed.

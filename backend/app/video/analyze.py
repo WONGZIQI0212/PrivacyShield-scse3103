@@ -1,9 +1,9 @@
-"""Fixed-cadence Design baseline. No inference result guarantees between-frame coverage."""
+"""Fixed and adaptive video analysis. No inference result guarantees between-frame coverage."""
 from dataclasses import asdict
 from uuid import uuid4
 
 from ..ai import scan_frame
-from ..ai.types import FrameMeta
+from ..ai.types import FrameMeta, BoundingBox
 from ..api.models import Box, Detection, Evidence, Interval, Keyframe, LiveDetection, Mask
 from .ingest import decoded, oriented
 
@@ -19,7 +19,7 @@ def public_detection(raw, video):
                                    for e in raw.evidence])
 
 
-def record(job, result, start, end):
+def record(job, result, start, end, targeted=False):
     summary = job.analysis
     info = result.metadata
     if info.actual_method and info.actual_method not in summary.methods_used:
@@ -43,7 +43,7 @@ def record(job, result, start, end):
     elif info.status == "low_quality":
         summary.low_quality += 1
         reason = "low_ocr_confidence"
-    elif info.coverage != "full_frame":
+    elif info.coverage != "full_frame" and not (targeted and info.coverage == "region_only"):
         summary.skipped += 1
         reason = "unscanned_interval"
     elif result.detections:
@@ -75,39 +75,81 @@ def record(job, result, start, end):
                               keyframes=[Keyframe(time_ms=start, box=d.box, source="detected")]))
 
 
+def _retry_roi(b, video):
+    # Include nearby left/above label cues so targeted retries preserve classification context.
+    pad_left = max(round(b.height * 3.5), round(b.width * .6), 24)
+    pad_right = max(round(b.width * .25), 16)
+    pad_y = max(round(b.height * 1.2), 16)
+    x = max(0, b.x - pad_left)
+    y = max(0, b.y - pad_y)
+    return BoundingBox(x, y, max(1, min(video.width, b.x + b.width + pad_right) - x),
+                       max(1, min(video.height, b.y + b.height + pad_y) - y))
+
+
 def analyze(job, path, probe, engine, save, cancelled):
-    from bisect import bisect_left
+    from datetime import datetime, timezone
+    import cv2
+    from .sampling import Scheduler
+    from .tracking import Tracker
 
     job.status = "analyzing"
-    job.analysis.warnings.append("FIXED_SAMPLES_NO_TRACKING")
+    job.timings["analysis_started_at"] = datetime.now(timezone.utc)
+    schedule, tracker = Scheduler(job, probe.times), Tracker(job)
     if not save(job):
         return
     duration = probe.video.duration_ms
-    # Hints supplement the fixed grid. Keep the last frame when a target is near EOF.
-    targets = set(range(0, duration, 1000))
-    targets.update(e.recording_time_ms for e in job.capture_events)
-    indices = sorted({min(bisect_left(probe.times, t), len(probe.times)-1) for t in targets})
-    ends = dict(zip(indices, [probe.times[i] for i in indices[1:]] + [duration]))
+    last = 0
     for index, frame in decoded(path, probe, cancelled):
-        if index not in ends:
-            continue
         start = probe.times[index]
-        end = ends[index]
-        meta = FrameMeta(start, job.video.width, job.video.height, index, True,
-                         round(frame.pts * frame.time_base * 1000))
-        result = scan_frame(oriented(frame, probe.angle), meta, engine, "hybrid")
-        if cancelled():
-            return
-        record(job, result, start, min(end, start + 1000))
-        del result
-        if end > start + 1000:
+        end = probe.times[index+1] if index+1 < len(probe.times) else duration
+        image = oriented(frame, probe.angle)
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        weak = next((key for key, (tr, _, _) in tracker.active.items()
+                     if tr.confidence < .6 or tr.category is None), None)
+        reason, cut = schedule.step(gray, start, weak)
+        if cut:
+            job.cuts.append(start)
+        tracker.advance(gray, start, end, cut)
+        if reason:
+            job.scans[start] = reason
+            meta = FrameMeta(start, job.video.width, job.video.height, index, True,
+                             round(frame.pts * frame.time_base * 1000))
+            target = weak if reason == "retry" and weak in tracker.active else None
+            roi = None
+            if target:
+                roi = _retry_roi(tracker.active[target][1].keyframes[-1].box, job.video)
+            result = scan_frame(image, meta, engine, "hybrid", roi=roi)
+            if cancelled():
+                return
+            info = result.metadata
+            job.versions.update(model=info.model_version or "unavailable",
+                                rules=info.rules_version or "unavailable", ocr=info.ocr_engine or "unavailable",
+                                tracking="bidirectional-lk-v2", sampling=job.sampling)
+            before = len(job.detections)
+            if target is None:
+                schedule.slow = info.processing_ms > 1000
+                if schedule.slow and "SLOW_OCR" not in job.analysis.warnings:
+                    job.analysis.warnings.append("SLOW_OCR")
+            record(job, result, start, end, targeted=target is not None)
+            tracker.associate(list(zip(job.detections[before:], job.masks[before:])), result, start, end, target)
+            del result
+            if not target:
+                last = start
+            if len(job.masks) > 1000 or len(tracker.active) > 64:
+                raise ValueError("Too many regions")
+        if end > last+1000:
             job.analysis.unscanned_intervals += 1
-            job.review_intervals.append(Interval(start_ms=start + 1000, end_ms=end,
+            job.review_intervals.append(Interval(start_ms=max(start, last+1000), end_ms=end,
                                                  reason="unscanned_interval"))
-        job.progress = (index + 1) / len(probe.times)
-        if not save(job):
-            return
+        if reason or index % 30 == 0:
+            job.progress = (index+1)/len(probe.times)
+            if not save(job):
+                return
     if not cancelled():
+        for d, m in zip(job.detections, job.masks):
+            d.end_ms = m.end_ms
+        job.baseline = [m.model_copy(deep=True) for m in job.masks]
+        job.timings["analysis_finished_at"] = datetime.now(timezone.utc)
         job.status = "review_required"
         job.progress = 1.0
         save(job)

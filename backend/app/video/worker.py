@@ -1,8 +1,11 @@
 from concurrent.futures import ThreadPoolExecutor
+import logging
+from time import monotonic
 from threading import BoundedSemaphore, Event, Lock
 
 from ..api.models import Error
 from .analyze import analyze
+from .output import produce, now
 
 
 class Worker:
@@ -26,7 +29,13 @@ class Worker:
 
     def _run(self, job, probe, stop):
         key = str(job.job_id)
+        started = monotonic()
         try:
+            if probe is None:
+                with self.inference:
+                    if not stop.is_set():
+                        produce(job, self.store, self.engine, stop.is_set)
+                return
             if not stop.is_set():
                 job.status = "validating"
                 if self.store.save(job):
@@ -36,14 +45,33 @@ class Worker:
                                     self.store.save, stop.is_set)
         except Exception:
             job.status = "failed"
-            job.error = Error(code="DECODER_FAILED", message="Analysis failed. Check the clip and retry.")
+            if probe is None:
+                for suffix in (".part", ".mp4"):
+                    try:
+                        self.store.media(key, suffix).unlink(missing_ok=True)
+                    except PermissionError:
+                        pass
+                if job.verification.status == "running":
+                    job.verification.status = "failed"
+                    job.verification.finished_at = now()
+                    job.error = Error(code="VERIFICATION_FAILED", message="Verification failed. Export blocked.")
+                else:
+                    job.error = Error(code="RENDER_FAILED", message="Cannot encode or validate video.")
+            else:
+                job.error = Error(code="DECODER_FAILED", message="Analysis failed. Check the clip and retry.")
             self.store.save(job)
         finally:
             with self.lock:
-                self.active.pop(key, None)
+                if self.active.get(key) is stop:
+                    self.active.pop(key)
             if stop.is_set():
                 self.store.unlink(key)
             self.slots.release()
+            logging.getLogger("uvicorn.error").info(
+                "job=%s phase=%s duration_ms=%d scans=%d masks=%d issues=%d error=%s",
+                key, "cancelled" if stop.is_set() else job.status, (monotonic()-started)*1000,
+                len(job.scans), len(job.masks), len(job.verification.issues),
+                job.error.code if job.error else "-")
 
     def cancel(self, key):
         with self.lock:

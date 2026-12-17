@@ -33,11 +33,11 @@ def open_video(path):
 
 
 def dimensions(width, height):
-    if not (0 < max(width, height) <= 1920 and 0 < min(width, height) <= 1080):
+    if not (width > 0 and height > 0):
         raise InvalidMedia()
 
 
-def inspect_video(path: Path, suffix: str) -> Probe:
+def inspect_video(path: Path, suffix: str, cancelled=None) -> Probe:
     if path.stat().st_size > MAX_BYTES:
         raise InvalidMedia("FILE_TOO_LARGE", 413)
     with path.open("rb") as source:
@@ -61,6 +61,8 @@ def inspect_video(path: Path, suffix: str) -> Probe:
                 raise InvalidMedia("DURATION_TOO_LONG")
             stream.thread_count = 1
             for frame in container.decode(stream):
+                if cancelled and cancelled():
+                    raise InvalidMedia()
                 if frame.is_corrupt or frame.pts is None or len(times) >= MAX_FRAMES:
                     raise InvalidMedia()
                 if not times:

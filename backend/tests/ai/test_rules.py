@@ -15,4 +15,5 @@ def test_address_and_public_location():
 
 def test_normalization_preserves_words():
     assert normalize("O12\u00a0 345") == "012 345"
+    assert normalize("8oo00") == "80000"
     assert normalize("ORDER") == "order"

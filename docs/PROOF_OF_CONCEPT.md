@@ -1,5 +1,7 @@
 # PrivacyShield Design demonstration
 
+> Historical Design checkpoint. See the [15 December video pipeline](P3_VIDEO_PIPELINE.md) for current features, test results and open release checks.
+
 **SCSE3103, team 404SleepNotFound, 13 December 2026**
 
 The experiment asks whether context can distinguish a Malaysian telephone number from a reference with identical digits. A second test follows an upload through real inference, mask editing, saving and deletion. Both use generated media. Neither relies on a working camera, real customer records or a cloud inference service.

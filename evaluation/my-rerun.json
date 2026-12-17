@@ -1,0 +1,294 @@
+{
+  "fixture_sha256": "475ac38747eaabb2b8a3496b8ab12cd5871687ec822a88616a018594a3f05f73",
+  "model_sha256": "3fbab050209aa9dfefbd1e8b2a9a73f8c032c3135a59f38582af260fb3381ae8",
+  "ocr_manifest_sha256": "b410e71d1c043b2375e66487fd498565efdbcb376a256369a407fa66a96e1806",
+  "source": {
+    "__init__.py": "f888a12a5cdd7c4b845d29db7cd2e377ccb001fcc98ed3b4199e70ce9d36d785",
+    "analyze.py": "1127f83a4b943411709a8c0ad90948be04eed2a0cc631b973a4a345de1c1e6a5",
+    "ingest.py": "5976e62652187d3d768cb927ebf8c27c586390e2fbf5526484a87d4f2efb5286",
+    "output.py": "f878ee03a66dfb8cdffc07f8355afea033ab958cff2bd4f0957591ffee1a2ad8",
+    "sampling.py": "9adbb3468f3ed815db186ce708ebddf077d954e8fdc7006d272c6376a13d34ad",
+    "tracking.py": "05b7ef613295a327e9d5583a326aa084e10df3a906e8603f5fb9630e4ea02d76",
+    "worker.py": "f72dacd75d3b9b4600cf1927e5f5e38d6ed218ebed61b09234320e1fb6eb30d4"
+  },
+  "runs": {
+    "fixed": {
+      "rows": [
+        {
+          "clip": "cards",
+          "sha256": "b51b5d1dbb381951cdb17af526524534eb087ff47084b13af3089d699f8002d8",
+          "counts": {
+            "tp": 20,
+            "fp": 0,
+            "fn": 0,
+            "fully_covered": 20,
+            "phone": 10,
+            "phone_covered": 10,
+            "address": 10,
+            "address_covered": 10,
+            "events": 2,
+            "detected_events": 2,
+            "covered_events": 2,
+            "masked_negative_frames": 0,
+            "mask_pixels": 426030
+          },
+          "seconds": 27.87,
+          "scans": 4,
+          "reasons": {
+            "fixed": 4
+          },
+          "tracks": 2,
+          "gaps": 2,
+          "verify_scans": 13,
+          "gate": "passed",
+          "residuals": 0,
+          "versions": {
+            "model": "lr_my_v1",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "bidirectional-lk-v2",
+            "sampling": "fixed"
+          }
+        },
+        {
+          "clip": "flashes",
+          "sha256": "6fd5c852db535ba8ee10291a4680efce8c9613741562d55799bf4f770aa2d0c0",
+          "counts": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 14,
+            "fully_covered": 0,
+            "phone": 9,
+            "phone_covered": 0,
+            "address": 5,
+            "address_covered": 0,
+            "events": 3,
+            "detected_events": 0,
+            "covered_events": 0,
+            "masked_negative_frames": 0,
+            "mask_pixels": 0
+          },
+          "seconds": 28.65,
+          "scans": 4,
+          "reasons": {
+            "fixed": 4
+          },
+          "tracks": 0,
+          "gaps": 0,
+          "verify_scans": 13,
+          "gate": "needs_review",
+          "residuals": 5,
+          "versions": {
+            "model": "lr_my_v1",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "bidirectional-lk-v2",
+            "sampling": "fixed"
+          }
+        },
+        {
+          "clip": "motion",
+          "sha256": "db285c16736573f686f5671b04266d404734247f6c6fa9b82b21b243874f7ebf",
+          "counts": {
+            "tp": 34,
+            "fp": 0,
+            "fn": 0,
+            "fully_covered": 34,
+            "phone": 20,
+            "phone_covered": 20,
+            "address": 14,
+            "address_covered": 14,
+            "events": 3,
+            "detected_events": 3,
+            "covered_events": 3,
+            "masked_negative_frames": 0,
+            "mask_pixels": 612148
+          },
+          "seconds": 23.69,
+          "scans": 4,
+          "reasons": {
+            "fixed": 4
+          },
+          "tracks": 3,
+          "gaps": 2,
+          "verify_scans": 16,
+          "gate": "passed",
+          "residuals": 0,
+          "versions": {
+            "model": "lr_my_v1",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "bidirectional-lk-v2",
+            "sampling": "fixed"
+          }
+        }
+      ],
+      "total": {
+        "tp": 54,
+        "fp": 0,
+        "fn": 14,
+        "fully_covered": 54,
+        "phone": 39,
+        "phone_covered": 30,
+        "address": 29,
+        "address_covered": 24,
+        "events": 8,
+        "detected_events": 5,
+        "covered_events": 5,
+        "masked_negative_frames": 0,
+        "mask_pixels": 1038178
+      },
+      "metrics": {
+        "tp": 54,
+        "fp": 0,
+        "fn": 14,
+        "precision_denominator": 54,
+        "recall_denominator": 68,
+        "precision": 1.0,
+        "recall": 0.7941176470588235,
+        "f1": 0.8852459016393442
+      }
+    },
+    "adaptive": {
+      "rows": [
+        {
+          "clip": "cards",
+          "sha256": "b51b5d1dbb381951cdb17af526524534eb087ff47084b13af3089d699f8002d8",
+          "counts": {
+            "tp": 20,
+            "fp": 0,
+            "fn": 0,
+            "fully_covered": 20,
+            "phone": 10,
+            "phone_covered": 10,
+            "address": 10,
+            "address_covered": 10,
+            "events": 2,
+            "detected_events": 2,
+            "covered_events": 2,
+            "masked_negative_frames": 0,
+            "mask_pixels": 426030
+          },
+          "seconds": 25.14,
+          "scans": 4,
+          "reasons": {
+            "max_gap": 4
+          },
+          "tracks": 2,
+          "gaps": 2,
+          "verify_scans": 13,
+          "gate": "passed",
+          "residuals": 0,
+          "versions": {
+            "model": "lr_my_v1",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "bidirectional-lk-v2",
+            "sampling": "adaptive"
+          }
+        },
+        {
+          "clip": "flashes",
+          "sha256": "6fd5c852db535ba8ee10291a4680efce8c9613741562d55799bf4f770aa2d0c0",
+          "counts": {
+            "tp": 14,
+            "fp": 0,
+            "fn": 0,
+            "fully_covered": 14,
+            "phone": 9,
+            "phone_covered": 9,
+            "address": 5,
+            "address_covered": 5,
+            "events": 3,
+            "detected_events": 3,
+            "covered_events": 3,
+            "masked_negative_frames": 0,
+            "mask_pixels": 197210
+          },
+          "seconds": 38.39,
+          "scans": 9,
+          "reasons": {
+            "max_gap": 1,
+            "local_detail": 4,
+            "change": 4
+          },
+          "tracks": 3,
+          "gaps": 3,
+          "verify_scans": 18,
+          "gate": "passed",
+          "residuals": 0,
+          "versions": {
+            "model": "lr_my_v1",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "bidirectional-lk-v2",
+            "sampling": "adaptive"
+          }
+        },
+        {
+          "clip": "motion",
+          "sha256": "db285c16736573f686f5671b04266d404734247f6c6fa9b82b21b243874f7ebf",
+          "counts": {
+            "tp": 34,
+            "fp": 0,
+            "fn": 0,
+            "fully_covered": 34,
+            "phone": 20,
+            "phone_covered": 20,
+            "address": 14,
+            "address_covered": 14,
+            "events": 3,
+            "detected_events": 3,
+            "covered_events": 3,
+            "masked_negative_frames": 0,
+            "mask_pixels": 870686
+          },
+          "seconds": 51.86,
+          "scans": 14,
+          "reasons": {
+            "max_gap": 1,
+            "local_detail": 2,
+            "change": 11
+          },
+          "tracks": 3,
+          "gaps": 2,
+          "verify_scans": 29,
+          "gate": "passed",
+          "residuals": 0,
+          "versions": {
+            "model": "lr_my_v1",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "bidirectional-lk-v2",
+            "sampling": "adaptive"
+          }
+        }
+      ],
+      "total": {
+        "tp": 68,
+        "fp": 0,
+        "fn": 0,
+        "fully_covered": 68,
+        "phone": 39,
+        "phone_covered": 39,
+        "address": 29,
+        "address_covered": 29,
+        "events": 8,
+        "detected_events": 8,
+        "covered_events": 8,
+        "masked_negative_frames": 0,
+        "mask_pixels": 1493926
+      },
+      "metrics": {
+        "tp": 68,
+        "fp": 0,
+        "fn": 0,
+        "precision_denominator": 68,
+        "recall_denominator": 68,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    }
+  }
+}

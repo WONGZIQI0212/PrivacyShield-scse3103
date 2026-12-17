@@ -56,3 +56,25 @@ def test_inline_value_stops_before_another_field_or_distant_column():
         OCRToken("c", "unrelated", .95, BoundingBox(600, 40, 100, 20), frame, "rapidocr"),
     ]
     assert [c.box for c in group_tokens(tokens)] == [t.box for t in tokens[:2]]
+
+
+def test_colonless_and_no_tel_labels_are_preserved():
+    frame = FrameMeta(0, 600, 200, 0, True, 0)
+    for text in ("Tel 012-345 6789", "Tel. 012-345 6789", "No. Tel: 012-345 6789"):
+        token = OCRToken("a", text, .9, BoundingBox(20, 40, 180, 18), frame, "rapidocr")
+        candidates = group_tokens([token])
+        assert len(candidates) == 1
+        assert candidates[0].candidate_text == "012-345 6789"
+        assert candidates[0].label_relation
+
+
+def test_multiline_address_without_dot_merges():
+    frame = FrameMeta(0, 600, 200, 0, True, 0)
+    tokens = [
+        OCRToken("a", "No 18", .9, BoundingBox(20, 40, 70, 20), frame, "rapidocr"),
+        OCRToken("b", "Jalan Contoh 80000", .9, BoundingBox(20, 66, 190, 20), frame, "rapidocr"),
+    ]
+    candidates = group_tokens(tokens)
+    assert len(candidates) == 1
+    assert candidates[0].candidate_text == "No 18 Jalan Contoh 80000"
+    assert candidates[0].multiline

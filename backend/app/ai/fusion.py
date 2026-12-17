@@ -83,6 +83,32 @@ def classify(tokens: list[OCRToken], frame: FrameMeta, method: str, context: dic
     return _classify_candidates(group_tokens(tokens), frame, method, model_dir)[0]
 
 
+def _merge_token(tokens: list[OCRToken], new_token: OCRToken) -> None:
+    """Keep the strongest OCR reading for an overlapping box across variants."""
+    new_norm = normalize(new_token.text)
+    for idx, old in enumerate(tokens):
+        if new_token.box.iou(old.box) <= .6:
+            continue
+        if new_norm == normalize(old.text):
+            if new_token.confidence > old.confidence:
+                tokens[idx] = new_token
+            return
+        if new_token.confidence > old.confidence + .08 or (old.confidence < .5 and new_token.confidence >= old.confidence):
+            tokens[idx] = new_token
+        return
+    tokens.append(new_token)
+
+
+def _read_variant(frame_bgr: np.ndarray, meta: FrameMeta, engine, mode: str,
+                  roi: BoundingBox | None, tokens: list[OCRToken]) -> None:
+    image, transform, _ = prepare_frame(frame_bgr, meta, mode, roi)
+    variant_meta = FrameMeta(meta.time_ms, image.shape[1], image.shape[0], meta.source_frame_index,
+                             meta.rotation_applied, meta.source_pts_ms)
+    for t in engine.read(image, variant_meta):
+        box = transform.to_source(t.box, meta.width, meta.height)
+        _merge_token(tokens, OCRToken(t.token_id, t.text, t.confidence, box, meta, engine.engine_id))
+
+
 def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
                roi: BoundingBox | None = None) -> ScanResult:
     if method not in METHODS:
@@ -91,38 +117,22 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
     coverage = "region_only" if roi else "full_frame"
     warnings: list[str] = []
     actual, fallback, version = method, False, None
+    model_dir = Path(os.environ.get("PRIVACYSHIELD_MODEL_DIR", "models/ml"))
     try:
         validate_frame(frame_bgr, meta, roi)
         if method in {"hybrid", "ml_only"}:
             try:
-                _, version = load_model(Path(os.environ.get("PRIVACYSHIELD_MODEL_DIR", "models/ml")))
+                _, version = load_model(model_dir)
             except ModelUnavailable:
                 actual, fallback = "rules", True
                 warnings.append("MODEL_UNAVAILABLE")
         tokens: list[OCRToken] = []
-        modes = ["original"] if roi else choose_variants(frame_bgr)
-        for mode in modes[:2]:
-            image, transform, _ = prepare_frame(frame_bgr, meta, mode, roi)
-            variant_meta = FrameMeta(meta.time_ms, image.shape[1], image.shape[0], meta.source_frame_index,
-                                     meta.rotation_applied, meta.source_pts_ms)
-            variant_tokens = engine.read(image, variant_meta)
-            for t in variant_tokens:
-                box = transform.to_source(t.box, meta.width, meta.height)
-                if not any(box.iou(old.box) > .6 and normalize(t.text) == normalize(old.text) for old in tokens):
-                    tokens.append(OCRToken(t.token_id, t.text, t.confidence, box, meta, engine.engine_id))
+        for mode in choose_variants(frame_bgr, roi)[:2]:
+            _read_variant(frame_bgr, meta, engine, mode, roi, tokens)
         candidates = group_tokens(tokens)
-        if any(c.confidence < .45 for c in candidates) and roi is None:
-            target = min(candidates, key=lambda c: c.confidence)
-            image, transform, _ = prepare_frame(frame_bgr, meta, "roi_upscale", target.box)
-            variant_meta = FrameMeta(meta.time_ms, image.shape[1], image.shape[0], meta.source_frame_index,
-                                     meta.rotation_applied, meta.source_pts_ms)
-            for t in engine.read(image, variant_meta):
-                box = transform.to_source(t.box, meta.width, meta.height)
-                if not any(box.iou(old.box) > .6 and normalize(t.text) == normalize(old.text) for old in tokens):
-                    tokens.append(OCRToken(t.token_id, t.text, t.confidence, box, meta, engine.engine_id))
-            candidates = group_tokens(tokens)
         try:
-            detections, hints, version = _classify_candidates(candidates, meta, actual, Path(os.environ.get("PRIVACYSHIELD_MODEL_DIR", "models/ml")))
+            detections, hints, used_version = _classify_candidates(candidates, meta, actual, model_dir)
+            version = used_version or version
         except ModelUnavailable:
             if method not in {"hybrid", "ml_only"}:
                 raise
@@ -130,6 +140,16 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
             if "MODEL_UNAVAILABLE" not in warnings:
                 warnings.append("MODEL_UNAVAILABLE")
             detections, hints, _ = _classify_candidates(candidates, meta, actual, Path("."))
+        uncertain_boxes = [d.box for d in detections if d.category == "UNCERTAIN"]
+        weak_boxes = [c.box for c in candidates if c.confidence < .45]
+        retry_boxes = (weak_boxes + [b for b in uncertain_boxes if b not in weak_boxes])[:2]
+        if retry_boxes:
+            retry_mode = "unsharp" if roi is not None else "roi_upscale"
+            for target_box in retry_boxes:
+                _read_variant(frame_bgr, meta, engine, retry_mode, target_box, tokens)
+            candidates = group_tokens(tokens)
+            detections, hints, used_version = _classify_candidates(candidates, meta, actual, model_dir if not fallback else Path("."))
+            version = used_version or version
         status = "low_quality" if candidates and all(c.confidence < .45 for c in candidates) else "completed"
     except ValueError:
         raise

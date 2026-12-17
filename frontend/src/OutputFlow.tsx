@@ -72,6 +72,7 @@ export default function OutputFlow({
   return (
     <section className="output-flow" aria-label="Render and verification">
       <h3>Render &amp; verify</h3>
+      <p className="mu">Job expires {new Date(job.expires_at).toLocaleString()}.</p>
       {designPreview && (
         <p className="warning">
           Design preview. You can save edits. Tracking, rendering and export are
@@ -138,7 +139,7 @@ export default function OutputFlow({
                 </button>
                 <button
                   disabled={
-                    dirty || disabled || busy || !notes[issue.issue_id]?.trim()
+                    issue.reason !== "residual_ocr" || dirty || disabled || busy || !notes[issue.issue_id]?.trim()
                   }
                   onClick={() =>
                     void act(() =>
@@ -152,7 +153,7 @@ export default function OutputFlow({
                     )
                   }
                 >
-                  Record false positive and reverify
+                  Record false positive for the next render
                 </button>
               </div>
             </>
@@ -229,6 +230,8 @@ export default function OutputFlow({
             />
             I inspected this rendered output and acknowledge the detection
             limitations.
+            {job.video?.audio_preservation === "unsupported" &&
+              " I accept that this output has no audio."}
           </label>
           <button
             disabled={
