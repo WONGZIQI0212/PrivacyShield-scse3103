@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from ..rules import evidence, normalize
+from ..rules import evidence, normalize_v1
 
 FEATURE_VERSION = "features_v1"
 BOOL_COLUMNS = ("regex_phone", "regex_address", "cue_phone_en", "cue_phone_ms",
@@ -33,8 +33,10 @@ def make_observation(candidate_text: str, context_text: str,
         raise ValueError("INVALID_OCR_CONFIDENCE")
     if spatial_distance_normalized is not None and spatial_distance_normalized < 0:
         raise ValueError("INVALID_SPATIAL_DISTANCE")
-    candidate, context = normalize(candidate_text), normalize(context_text)
-    codes = {e.code for e in evidence(candidate, context)}
+    # This model was fitted on v1 lexical features. Rule improvements are a
+    # separate fusion input, not an unversioned training/inference change.
+    candidate, context = normalize_v1(candidate_text), normalize_v1(context_text)
+    codes = {e.code for e in evidence(candidate, context, rules_version="my_v1")}
     return CandidateObservation(candidate, context, "PHONE_FORMAT_MY" in codes,
                                 "ADDRESS_COMPONENT_MY" in codes,
                                 "CUE_PHONE_EN" in codes, "CUE_TELEFON_MS" in codes,

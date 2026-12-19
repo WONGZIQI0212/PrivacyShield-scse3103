@@ -30,10 +30,12 @@ class CoordinateTransform:
         return BoundingBox(x1, y1, max(1, x2 - x1), max(1, y2 - y1))
 
 
-def validate_frame(frame: np.ndarray, meta: FrameMeta, roi: BoundingBox | None = None, max_side: int = 4096) -> None:
+def validate_frame(frame: np.ndarray, meta: FrameMeta, roi: BoundingBox | None = None, max_side: int | None = None) -> None:
     if not isinstance(frame, np.ndarray) or frame.dtype != np.uint8 or frame.ndim != 3 or frame.shape[2] != 3:
         raise ValueError("INVALID_FRAME")
-    if frame.shape[:2] != (meta.height, meta.width) or not 0 < meta.width <= max_side or not 0 < meta.height <= max_side:
+    if frame.shape[:2] != (meta.height, meta.width) or meta.width <= 0 or meta.height <= 0:
+        raise ValueError("INVALID_DIMENSIONS")
+    if max_side is not None and (meta.width > max_side or meta.height > max_side):
         raise ValueError("INVALID_DIMENSIONS")
     if roi:
         roi.validate(meta.width, meta.height)
@@ -80,14 +82,24 @@ def prepare_frame(frame_bgr: np.ndarray, meta: FrameMeta, mode: str,
         blurred = cv2.GaussianBlur(image, (0, 0), 1.0)
         image = cv2.addWeighted(image, 1.5, blurred, -.5, 0)
     old_h, old_w = image.shape[:2]
-    scale = min(1.0, 1280 / max(old_h, old_w)) if mode == "capped" else min(2.0, 1280 / max(old_h, old_w)) if mode == "roi_upscale" else 1.0
+    if mode == "capped":
+        scale = min(1.0, 1280 / max(old_h, old_w))
+    elif mode == "roi_upscale":
+        # Upscale small ROIs without ballooning wide context crops.
+        max_scale = 2.5 if max(old_h, old_w) < 120 else 2.0
+        scale = min(max_scale, 960 / max(old_h, old_w))
+    else:
+        scale = 1.0
     if scale != 1:
-        image = cv2.resize(image, (max(1, round(old_w * scale)), max(1, round(old_h * scale))))
+        interp = cv2.INTER_CUBIC if scale > 1 else cv2.INTER_AREA
+        image = cv2.resize(image, (max(1, round(old_w * scale)), max(1, round(old_h * scale))), interpolation=interp)
     transform = CoordinateTransform(image.shape[1] / old_w, image.shape[0] / old_h, x, y)
     return image, transform, {"mode": mode, "roi": roi is not None, **assess_frame(frame_bgr)}
 
 
-def choose_variants(frame: np.ndarray) -> list[str]:
+def choose_variants(frame: np.ndarray, roi: BoundingBox | None = None) -> list[str]:
+    if roi is not None:
+        return ["roi_upscale"]
     quality = assess_frame(frame)
     if quality["contrast"] < 1:
         return ["original"]
