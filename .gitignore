@@ -14,3 +14,7 @@ evaluation/artifacts/*.json
 !evaluation/artifacts/manifest.json
 models/
 evaluation/artifacts/*.sha256
+
+# Local coursework package and submission drafts
+/P1_Design_Kit/
+/P1_Design_Kit.zip
