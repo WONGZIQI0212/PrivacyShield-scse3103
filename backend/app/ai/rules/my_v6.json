@@ -1,0 +1,197 @@
+{
+  "version": "my_v6",
+  "licence": "Original fictitious examples; Malaysian numbering conventions are public facts.",
+  "rules": [
+    {
+      "id": "phone_mobile",
+      "evidence_code": "PHONE_FORMAT_MY",
+      "category": "PHONE",
+      "regex": "(?:(?:(?:\\+?60)[ -]?1|01)(?:1(?:[ -]?[0-9]){8}|[02-46-9](?:[ -]?[0-9]){7}))",
+      "language": "both",
+      "polarity": "positive",
+      "priority": 70,
+      "weight": 0.8,
+      "provenance": "MCMC Annual Report 2011 pp. 80-81, mobile numbering format: https://mcmc.gov.my/skmmgovmy/media/General/pdf/SKMM_11eng.pdf#page=82 ; length plausibility only, not number allocation. Separators and OCR spaces are normalized by the adapter.",
+      "examples": [
+        "0162468135",
+        "+60 16-246 8135",
+        "011-2468 1357"
+      ]
+    },
+    {
+      "id": "phone_landline",
+      "evidence_code": "PHONE_FORMAT_MY",
+      "category": "PHONE",
+      "regex": "(?:(?:(?:03|\\(\\s*03\\s*\\)|\\+?60[ -]?(?:3|\\(\\s*3\\s*\\)))(?:[ -]?[0-9]){8})|(?:(?:0[4-79]|\\(\\s*0[4-79]\\s*\\)|\\+?60[ -]?(?:[4-79]|\\(\\s*[4-79]\\s*\\)))(?:[ -]?[0-9]){7})|(?:(?:08[2-9]|\\(\\s*08[2-9]\\s*\\)|\\+?60[ -]?(?:8[2-9]|\\(\\s*8[2-9]\\s*\\)))(?:[ -]?[0-9]){6}))",
+      "language": "both",
+      "polarity": "positive",
+      "priority": 65,
+      "weight": 0.7,
+      "provenance": "Malaysian geographic prefix conventions; plausible local lengths only, not a statement of number allocation, activation or ownership. Balanced area-code parentheses are accepted.",
+      "examples": [
+        "(03) 2468 1357",
+        "082-246 813"
+      ]
+    },
+    {
+      "id": "address_component",
+      "evidence_code": "ADDRESS_COMPONENT_MY",
+      "category": "ADDRESS",
+      "regex": "\\b(?:(?P<locator>(?:no\\.?|lot|house)\\s*[0-9]+[a-z]?|unit\\s+[a-z0-9]+(?:\\s*-\\s*[a-z0-9]+)*)|(?P<street>jalan|lorong|persiaran|taman|kampung)|(?P<residential>apartment|apartmen|condominium|kondominium|asrama|dormitory|kediaman|residence)|(?P<building>blok|block|tingkat|level|floor)|(?P<postal>[0-9]{5}))\\b",
+      "language": "both",
+      "polarity": "positive",
+      "priority": 45,
+      "weight": 0.5,
+      "provenance": "Original generic Malaysian address vocabulary",
+      "examples": [
+        "No. 18, Jalan Contoh",
+        "Unit A-12 Persiaran Contoh"
+      ]
+    },
+    {
+      "id": "phone_en",
+      "evidence_code": "CUE_PHONE_EN",
+      "category": "PHONE",
+      "regex": "\\b(?:phone|tel|telephone(?:\\s*for)?|contact|mobile)\\b|\\bwhatsapp\\b",
+      "language": "en",
+      "polarity": "positive",
+      "priority": 85,
+      "weight": 0.9,
+      "provenance": "Original generic English labels",
+      "examples": [
+        "Phone:"
+      ]
+    },
+    {
+      "id": "phone_ms",
+      "evidence_code": "CUE_TELEFON_MS",
+      "category": "PHONE",
+      "regex": "\\b(?:telefon(?:\\s+(?:bimbit|untuk|bagi)(?:\\s+(?:penerima|penghantaran))?)?|no\\.?\\s*tel|hubungi(?:\\s+(?:penerima|pengirim))?)\\b",
+      "language": "ms",
+      "polarity": "positive",
+      "priority": 85,
+      "weight": 0.9,
+      "provenance": "Original generic Malay labels",
+      "examples": [
+        "Telefon:"
+      ]
+    },
+    {
+      "id": "address_en",
+      "evidence_code": "CUE_ADDRESS_EN",
+      "category": "ADDRESS",
+      "regex": "\\b(?:address|recipient['’]?s?\\s+(?:street\\s+)?address|delivery address|shipping address|billing address|return address|residence|delivery location|shipping location|recipient location)\\b",
+      "language": "en",
+      "polarity": "positive",
+      "priority": 85,
+      "weight": 0.9,
+      "provenance": "Original generic English labels",
+      "examples": [
+        "Delivery address:",
+        "Delivery location:"
+      ]
+    },
+    {
+      "id": "address_ms",
+      "evidence_code": "CUE_ALAMAT_MS",
+      "category": "ADDRESS",
+      "regex": "\\b(?:alamat|kediaman)\\b",
+      "language": "ms",
+      "polarity": "positive",
+      "priority": 85,
+      "weight": 0.9,
+      "provenance": "Original generic Malay labels",
+      "examples": [
+        "Alamat:"
+      ]
+    },
+    {
+      "id": "price",
+      "evidence_code": "NEGATIVE_PRICE",
+      "category": null,
+      "regex": "\\b(?:rm|myr|harga|price)\\s*\\d",
+      "language": "both",
+      "polarity": "negative",
+      "priority": 90,
+      "weight": 0.9,
+      "provenance": "Original generic negative cue",
+      "examples": [
+        "RM 12.00"
+      ]
+    },
+    {
+      "id": "date",
+      "evidence_code": "NEGATIVE_DATE",
+      "category": null,
+      "regex": "\\b\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}\\b",
+      "language": "both",
+      "polarity": "negative",
+      "priority": 90,
+      "weight": 0.9,
+      "provenance": "Original generic date pattern",
+      "examples": [
+        "12/05/2026"
+      ]
+    },
+    {
+      "id": "order",
+      "evidence_code": "NEGATIVE_ORDER_ID",
+      "category": null,
+      "regex": "\\b(?:order\\s*(?:id|no)|pesanan)\\b",
+      "language": "both",
+      "polarity": "negative",
+      "priority": 95,
+      "weight": 1.0,
+      "provenance": "Original generic negative cue",
+      "examples": [
+        "Order ID"
+      ]
+    },
+    {
+      "id": "invoice",
+      "evidence_code": "NEGATIVE_INVOICE",
+      "category": null,
+      "regex": "\\b(?:invoice|invois)\\b",
+      "language": "both",
+      "polarity": "negative",
+      "priority": 95,
+      "weight": 1.0,
+      "provenance": "Original generic negative cue",
+      "examples": [
+        "Invoice"
+      ]
+    },
+    {
+      "id": "reference",
+      "evidence_code": "NEGATIVE_REFERENCE",
+      "category": null,
+      "regex": "\\b(?:id\\s*jejak\\s*[:;]?\\s*[0-9]+|reference|ref\\.?|rujukan|jejak\\s*(?:id|no\\.?|nombor)|tracking(?:\\s*(?:number|no\\.?|id|code))?(?=\\s*(?:[:;]|$|[+-]?[0-9]))|tracking\\s*(?:number|no\\.?|id|code)|(?:no\\.?|nombor)\\s+penjejakan|waybill(?:\\s*(?:number|no\\.?|id))?|serial(?:\\s*(?:number|no\\.?|id))?|sku|student\\s*(?:id|number)|(?:no\\.?|nombor)\\s+(?:matrik|akaun)|bank\\s*account|account\\s*(?:number|no\\.?|id)|routing\\s+code|hub\\s+code)\\b",
+      "language": "both",
+      "polarity": "negative",
+      "priority": 95,
+      "weight": 1.0,
+      "provenance": "Original English and Bahasa Melayu field cues for non-phone identifiers; use only in the locally associated field.",
+      "examples": [
+        "Reference",
+        "Tracking No.:",
+        "SKU",
+        "Student ID",
+        "No. akaun"
+      ]
+    },
+    {
+      "id": "public",
+      "evidence_code": "PUBLIC_LOCATION",
+      "category": null,
+      "regex": "\\b(?:public|campus|kampus|stadium|museum|muzium|station|stesen|university|universiti|hospital|sekolah)\\b",
+      "language": "both",
+      "polarity": "negative",
+      "priority": 80,
+      "weight": 0.7,
+      "provenance": "Original generic public-location cue",
+      "examples": [
+        "University campus"
+      ]
+    }
+  ]
+}
