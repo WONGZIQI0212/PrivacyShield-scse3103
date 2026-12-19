@@ -698,12 +698,14 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
         for mode in modes[:2]:
             _read_variant(tokens, frame_bgr, meta, engine, mode, roi)
         candidates = _frame_candidates(tokens, spatial=spatial)
+        recovery_attempted = False
         if preprocess and roi is None and candidates:
             request = _address_retry_region(candidates, meta) if spatial else None
             if request is not None:
                 from .ocr.base import OCRModelError
 
                 target, address = request
+                recovery_attempted = True
                 extra: list[OCRToken] = []
                 try:
                     _read_variant(extra, frame_bgr, meta, engine, "roi_upscale", address)
@@ -721,6 +723,7 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
                     from .ocr.base import OCRModelError
 
                     target, phone_roi = phone_request
+                    recovery_attempted = True
                     reread: list[OCRToken] = []
                     try:
                         _read_variant(reread, frame_bgr, meta, engine, "roi_upscale", phone_roi)
@@ -731,6 +734,7 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
                 else:
                     target = min(candidates, key=lambda c: c.confidence)
                     if target.confidence < OCR_CONFIDENCE_FLOOR:
+                        recovery_attempted = True
                         _read_variant(tokens, frame_bgr, meta, engine, "roi_upscale", target.box)
                         candidates = _frame_candidates(tokens, spatial=spatial)
         try:
@@ -742,10 +746,9 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
             # Retain the main-branch recovery for weak or still-uncertain OCR
             # after the P1 label-aware rereads have run. Exact value recovery
             # remains the first localization path.
-            uncertain_boxes = [d.box for d in detections if d.category == "UNCERTAIN"]
             weak_boxes = [c.box for c in candidates if c.confidence < .45]
-            retry_boxes = (weak_boxes + [b for b in uncertain_boxes if b not in weak_boxes])[:2]
-            if retry_boxes:
+            retry_boxes = weak_boxes[:2]
+            if retry_boxes and preprocess and not recovery_attempted:
                 retry_mode = "unsharp" if roi is not None else "roi_upscale"
                 for target_box in retry_boxes:
                     _read_variant(tokens, frame_bgr, meta, engine, retry_mode, target_box)

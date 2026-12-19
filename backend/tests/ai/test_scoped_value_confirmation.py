@@ -22,6 +22,8 @@ class FakeEngine:
 
 def run(monkeypatch, tokens, scores, *, localize=None):
     def read(output, frame, meta, engine, mode, roi):
+        if roi is not None:
+            return
         assert roi is None
         output.extend(OCRToken(str(i), text, confidence, box, FRAME, "rapidocr")
                       for i, (text, box, confidence) in enumerate(tokens))
