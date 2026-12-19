@@ -1,3 +1,4 @@
+import { resolutionFixtures } from "../fixtures/resolutionVideos";
 import { previewVideo } from "../fixtures/previewVideo";
 import { expect, test } from "@playwright/test";
 async function openReview(page: import("@playwright/test").Page) {
@@ -150,4 +151,32 @@ test("timeline seeks, labels each candidate once and opens its review interval",
     page.getByRole("button", { name: "I checked this" }),
   ).toBeVisible();
   await expect(page.getByRole("slider", { name: "Seek" })).toHaveValue("2000");
+});
+
+test("upload accepts portrait Full HD and larger backend-supported dimensions", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const [width, height] of [
+    [1080, 1920],
+    [2048, 1200],
+  ]) {
+    const bytes = Buffer.from(resolutionFixtures[width], "base64");
+    await page.locator("input[type=file]").setInputFiles({
+      name: `synthetic-${width}x${height}.webm`,
+      mimeType: "video/webm",
+      buffer: bytes,
+    });
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: new RegExp(`\\b${width}[×x]${height}\\b`) }),
+    ).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Start analysis" }),
+    ).toBeEnabled();
+  }
+  await page.getByRole("button", { name: "Start analysis" }).click();
+  await expect(page.locator('summary[aria-label="Detections"]')).toBeVisible();
 });

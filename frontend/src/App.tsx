@@ -14,7 +14,6 @@ import {
   FolderOpen,
   Clock3,
   HardDrive,
-  Monitor,
   Play,
   X,
   RefreshCw,
@@ -312,8 +311,6 @@ function Upload({
         );
         if (Number.isFinite(video.duration) && video.duration > 60)
           setProblem("Video exceeds the 60-second default limit.");
-        if (video.videoWidth > 1920 || video.videoHeight > 1080)
-          setProblem("Video exceeds the 1920×1080 default dimensions.");
       }
     };
     video.onerror = () => {
@@ -507,10 +504,6 @@ function Upload({
               </span>
               <span>
                 <HardDrive />≤ 200 MiB
-              </span>
-              <span>
-                <Monitor />
-                1920 × 1080 max
               </span>
             </div>
             {(error || problem) && (
