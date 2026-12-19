@@ -1,0 +1,81 @@
+fixture_id,language,source,scenario,expected,sampling,frames,delay_ms,start_ms,end_ms,samples,state,review,render_http,export_http,rendered_exposure,acceptance,job_seconds,all_sample_indices,job_fp
+brief-00,EN,controlled synthetic,entry,ADDRESS,ordinary,1,,33,67,0,no_sample,review_required,409,409,unmeasured,development only,17.265,0 30 60,0
+brief-00,EN,controlled synthetic,entry,ADDRESS,motion,1,0,33,67,1,hit,review_required,409,409,unmeasured,development only,33.875,0 1 15 30 48 60,0
+brief-00,EN,controlled synthetic,re-entry,ADDRESS,ordinary,2,0,1000,1067,1,hit,review_required,409,409,unmeasured,development only,17.265,0 30 60,0
+brief-00,EN,controlled synthetic,re-entry,ADDRESS,motion,2,0,1000,1067,1,hit,review_required,409,409,unmeasured,development only,33.875,0 1 15 30 48 60,0
+brief-01,MIXED,controlled synthetic,entry,ADDRESS,ordinary,2,,67,133,0,no_sample,review_required,409,409,unmeasured,development only,10.719,0 30 60,0
+brief-01,MIXED,controlled synthetic,entry,ADDRESS,motion,2,0,67,133,1,hit,review_required,409,409,unmeasured,development only,39.125,0 2 19 30 35 50 60,0
+brief-01,MIXED,controlled synthetic,re-entry,ADDRESS,ordinary,1,,1167,1200,0,no_sample,review_required,409,409,unmeasured,development only,10.719,0 30 60,0
+brief-01,MIXED,controlled synthetic,re-entry,ADDRESS,motion,1,0,1167,1200,1,hit,review_required,409,409,unmeasured,development only,39.125,0 2 19 30 35 50 60,0
+brief-02,EN,controlled synthetic,entry,ADDRESS,ordinary,1,,100,133,0,no_sample,review_required,409,409,unmeasured,development only,4.937,0 30 60,0
+brief-02,EN,controlled synthetic,entry,ADDRESS,motion,1,0,100,133,1,hit,review_required,409,409,unmeasured,development only,13.188,0 3 19 30 36 51 60,0
+brief-02,EN,controlled synthetic,re-entry,ADDRESS,ordinary,2,,1200,1267,0,no_sample,review_required,409,409,unmeasured,development only,4.937,0 30 60,0
+brief-02,EN,controlled synthetic,re-entry,ADDRESS,motion,2,0,1200,1267,1,hit,review_required,409,409,unmeasured,development only,13.188,0 3 19 30 36 51 60,0
+brief-03,MIXED,controlled synthetic,entry,ADDRESS,ordinary,2,,133,200,0,no_sample,review_required,409,409,unmeasured,development only,5.547,0 30 60,0
+brief-03,MIXED,controlled synthetic,entry,ADDRESS,motion,2,0,133,200,1,hit,review_required,409,409,unmeasured,development only,16.484,0 4 21 30 37 51 60,0
+brief-03,MIXED,controlled synthetic,re-entry,ADDRESS,ordinary,1,,1233,1267,0,no_sample,review_required,409,409,unmeasured,development only,5.547,0 30 60,0
+brief-03,MIXED,controlled synthetic,re-entry,ADDRESS,motion,1,0,1233,1267,1,hit,review_required,409,409,unmeasured,development only,16.484,0 4 21 30 37 51 60,0
+brief-04,EN,controlled synthetic,entry,ADDRESS,ordinary,1,,167,200,0,no_sample,review_required,409,409,unmeasured,development only,7.125,0 30 60,0
+brief-04,EN,controlled synthetic,entry,ADDRESS,motion,1,0,167,200,1,hit,review_required,409,409,unmeasured,development only,13.703,0 5 17 30 48 60,0
+brief-04,EN,controlled synthetic,re-entry,ADDRESS,ordinary,2,0,1000,1067,1,hit,review_required,409,409,unmeasured,development only,7.125,0 30 60,0
+brief-04,EN,controlled synthetic,re-entry,ADDRESS,motion,2,0,1000,1067,1,hit,review_required,409,409,unmeasured,development only,13.703,0 5 17 30 48 60,0
+brief-05,MIXED,controlled synthetic,entry,ADDRESS,ordinary,2,,200,267,0,no_sample,review_required,409,409,unmeasured,development only,5.25,0 30 60,0
+brief-05,MIXED,controlled synthetic,entry,ADDRESS,motion,2,0,200,267,1,hit,review_required,409,409,unmeasured,development only,24.406,0 6 23 30 39 52 60,0
+brief-05,MIXED,controlled synthetic,re-entry,ADDRESS,ordinary,1,,1300,1333,0,no_sample,review_required,409,409,unmeasured,development only,5.25,0 30 60,0
+brief-05,MIXED,controlled synthetic,re-entry,ADDRESS,motion,1,0,1300,1333,1,hit,review_required,409,409,unmeasured,development only,24.406,0 6 23 30 39 52 60,0
+brief-06,EN,controlled synthetic,entry,ADDRESS,ordinary,1,,233,267,0,no_sample,review_required,409,409,unmeasured,development only,6.047,0 30 60,0
+brief-06,EN,controlled synthetic,entry,ADDRESS,motion,1,0,233,267,1,hit,review_required,409,409,unmeasured,development only,21.782,0 7 23 30 40 53 60,0
+brief-06,EN,controlled synthetic,re-entry,ADDRESS,ordinary,2,,1333,1400,0,no_sample,review_required,409,409,unmeasured,development only,6.047,0 30 60,0
+brief-06,EN,controlled synthetic,re-entry,ADDRESS,motion,2,0,1333,1400,1,hit,review_required,409,409,unmeasured,development only,21.782,0 7 23 30 40 53 60,0
+brief-07,MIXED,controlled synthetic,entry,ADDRESS,ordinary,2,,267,333,0,no_sample,review_required,409,409,unmeasured,development only,6.89,0 30 60,0
+brief-07,MIXED,controlled synthetic,entry,ADDRESS,motion,2,0,267,333,1,hit,review_required,409,409,unmeasured,development only,26.235,0 8 25 30 41 53 60,0
+brief-07,MIXED,controlled synthetic,re-entry,ADDRESS,ordinary,1,,1367,1400,0,no_sample,review_required,409,409,unmeasured,development only,6.89,0 30 60,0
+brief-07,MIXED,controlled synthetic,re-entry,ADDRESS,motion,1,0,1367,1400,1,hit,review_required,409,409,unmeasured,development only,26.235,0 8 25 30 41 53 60,0
+brief-08,EN,controlled synthetic,entry,ADDRESS,ordinary,1,,300,333,0,no_sample,review_required,409,409,unmeasured,development only,11.015,0 30 60,0
+brief-08,EN,controlled synthetic,entry,ADDRESS,motion,1,0,300,333,1,hit,review_required,409,409,unmeasured,development only,20.375,0 9 19 30 48 60,0
+brief-08,EN,controlled synthetic,re-entry,ADDRESS,ordinary,2,0,1000,1067,1,hit,review_required,409,409,unmeasured,development only,11.015,0 30 60,0
+brief-08,EN,controlled synthetic,re-entry,ADDRESS,motion,2,0,1000,1067,1,hit,review_required,409,409,unmeasured,development only,20.375,0 9 19 30 48 60,0
+brief-09,MIXED,controlled synthetic,entry,ADDRESS,ordinary,2,,333,400,0,no_sample,review_required,409,409,unmeasured,development only,6.11,0 30 60,0
+brief-09,MIXED,controlled synthetic,entry,ADDRESS,motion,2,0,333,400,1,hit,review_required,409,409,unmeasured,development only,25.281,0 10 27 30 43 54 60,0
+brief-09,MIXED,controlled synthetic,re-entry,ADDRESS,ordinary,1,,1433,1467,0,no_sample,review_required,409,409,unmeasured,development only,6.11,0 30 60,0
+brief-09,MIXED,controlled synthetic,re-entry,ADDRESS,motion,1,0,1433,1467,1,hit,review_required,409,409,unmeasured,development only,25.281,0 10 27 30 43 54 60,0
+brief-10,EN,controlled synthetic,entry,ADDRESS,ordinary,1,,367,400,0,no_sample,review_required,409,409,unmeasured,development only,5.344,0 30 60,0
+brief-10,EN,controlled synthetic,entry,ADDRESS,motion,1,0,367,400,1,hit,review_required,409,409,unmeasured,development only,17.421,0 11 27 30 44 55 60,0
+brief-10,EN,controlled synthetic,re-entry,ADDRESS,ordinary,2,,1467,1533,0,no_sample,review_required,409,409,unmeasured,development only,5.344,0 30 60,0
+brief-10,EN,controlled synthetic,re-entry,ADDRESS,motion,2,0,1467,1533,1,hit,review_required,409,409,unmeasured,development only,17.421,0 11 27 30 44 55 60,0
+brief-11,MIXED,controlled synthetic,entry,ADDRESS,ordinary,2,,400,467,0,no_sample,review_required,409,409,unmeasured,development only,5.282,0 30 60,0
+brief-11,MIXED,controlled synthetic,entry,ADDRESS,motion,2,0,400,467,1,hit,review_required,409,409,unmeasured,development only,19.422,0 12 29 30 45 55 60,0
+brief-11,MIXED,controlled synthetic,re-entry,ADDRESS,ordinary,1,,1500,1533,0,no_sample,review_required,409,409,unmeasured,development only,5.282,0 30 60,0
+brief-11,MIXED,controlled synthetic,re-entry,ADDRESS,motion,1,0,1500,1533,1,hit,review_required,409,409,unmeasured,development only,19.422,0 12 29 30 45 55 60,0
+brief-12,EN,controlled synthetic,entry,ADDRESS,ordinary,1,,433,467,0,no_sample,review_required,409,409,unmeasured,development only,9.375,0 30 60,0
+brief-12,EN,controlled synthetic,entry,ADDRESS,motion,1,0,433,467,1,hit,review_required,409,409,unmeasured,development only,18.985,0 13 21 30 48 60,0
+brief-12,EN,controlled synthetic,re-entry,ADDRESS,ordinary,2,0,1000,1067,1,hit,review_required,409,409,unmeasured,development only,9.375,0 30 60,0
+brief-12,EN,controlled synthetic,re-entry,ADDRESS,motion,2,0,1000,1067,1,hit,review_required,409,409,unmeasured,development only,18.985,0 13 21 30 48 60,0
+brief-13,MIXED,controlled synthetic,entry,ADDRESS,ordinary,2,,467,533,0,no_sample,review_required,409,409,unmeasured,development only,6.656,0 30 60,0
+brief-13,MIXED,controlled synthetic,entry,ADDRESS,motion,2,0,467,533,1,hit,review_required,409,409,unmeasured,development only,34.547,0 14 30 31 47 56 60,0
+brief-13,MIXED,controlled synthetic,re-entry,ADDRESS,ordinary,1,,1567,1600,0,no_sample,review_required,409,409,unmeasured,development only,6.656,0 30 60,0
+brief-13,MIXED,controlled synthetic,re-entry,ADDRESS,motion,1,0,1567,1600,1,hit,review_required,409,409,unmeasured,development only,34.547,0 14 30 31 47 56 60,0
+brief-14,EN,controlled synthetic,entry,ADDRESS,ordinary,1,,500,533,0,no_sample,review_required,409,409,unmeasured,development only,5.922,0 30 60,0
+brief-14,EN,controlled synthetic,entry,ADDRESS,motion,1,0,500,533,1,hit,review_required,409,409,unmeasured,development only,24.172,0 15 30 31 48 57 60,0
+brief-14,EN,controlled synthetic,re-entry,ADDRESS,ordinary,2,,1600,1667,0,no_sample,review_required,409,409,unmeasured,development only,5.922,0 30 60,0
+brief-14,EN,controlled synthetic,re-entry,ADDRESS,motion,2,0,1600,1667,1,hit,review_required,409,409,unmeasured,development only,24.172,0 15 30 31 48 57 60,0
+brief-15,MIXED,controlled synthetic,entry,ADDRESS,ordinary,2,,533,600,0,no_sample,review_required,409,409,unmeasured,development only,6.188,0 30 60,0
+brief-15,MIXED,controlled synthetic,entry,ADDRESS,motion,2,0,533,600,1,hit,review_required,409,409,unmeasured,development only,21.312,0 16 30 33 49 57 60,0
+brief-15,MIXED,controlled synthetic,re-entry,ADDRESS,ordinary,1,,1633,1667,0,no_sample,review_required,409,409,unmeasured,development only,6.188,0 30 60,0
+brief-15,MIXED,controlled synthetic,re-entry,ADDRESS,motion,1,0,1633,1667,1,hit,review_required,409,409,unmeasured,development only,21.312,0 16 30 33 49 57 60,0
+brief-16,EN,controlled synthetic,entry,ADDRESS,ordinary,1,,567,600,0,no_sample,review_required,409,409,unmeasured,development only,10.203,0 30 60,0
+brief-16,EN,controlled synthetic,entry,ADDRESS,motion,1,0,567,600,1,hit,review_required,409,409,unmeasured,development only,16.672,0 17 23 30 48 60,0
+brief-16,EN,controlled synthetic,re-entry,ADDRESS,ordinary,2,0,1000,1067,1,hit,review_required,409,409,unmeasured,development only,10.203,0 30 60,0
+brief-16,EN,controlled synthetic,re-entry,ADDRESS,motion,2,0,1000,1067,1,hit,review_required,409,409,unmeasured,development only,16.672,0 17 23 30 48 60,0
+brief-17,MIXED,controlled synthetic,entry,ADDRESS,ordinary,2,,600,667,0,no_sample,review_required,409,409,unmeasured,development only,4.906,0 30 60,0
+brief-17,MIXED,controlled synthetic,entry,ADDRESS,motion,2,0,600,667,1,hit,review_required,409,409,unmeasured,development only,18.672,0 18 30 35 51 58 60,0
+brief-17,MIXED,controlled synthetic,re-entry,ADDRESS,ordinary,1,,1700,1733,0,no_sample,review_required,409,409,unmeasured,development only,4.906,0 30 60,0
+brief-17,MIXED,controlled synthetic,re-entry,ADDRESS,motion,1,0,1700,1733,1,hit,review_required,409,409,unmeasured,development only,18.672,0 18 30 35 51 58 60,0
+brief-18,EN,controlled synthetic,entry,ADDRESS,ordinary,1,,633,667,0,no_sample,review_required,409,409,unmeasured,development only,4.922,0 30 60,0
+brief-18,EN,controlled synthetic,entry,ADDRESS,motion,1,0,633,667,1,hit,review_required,409,409,unmeasured,development only,16.89,0 19 30 35 52 59 60,0
+brief-18,EN,controlled synthetic,re-entry,ADDRESS,ordinary,2,,1733,1800,0,no_sample,review_required,409,409,unmeasured,development only,4.922,0 30 60,0
+brief-18,EN,controlled synthetic,re-entry,ADDRESS,motion,2,0,1733,1800,1,hit,review_required,409,409,unmeasured,development only,16.89,0 19 30 35 52 59 60,0
+brief-19,MIXED,controlled synthetic,entry,ADDRESS,ordinary,2,,667,733,0,no_sample,review_required,409,409,unmeasured,development only,6.61,0 30 60,0
+brief-19,MIXED,controlled synthetic,entry,ADDRESS,motion,2,0,667,733,1,hit,review_required,409,409,unmeasured,development only,21.031,0 20 30 37 53 59 60,0
+brief-19,MIXED,controlled synthetic,re-entry,ADDRESS,ordinary,1,,1767,1800,0,no_sample,review_required,409,409,unmeasured,development only,6.61,0 30 60,0
+brief-19,MIXED,controlled synthetic,re-entry,ADDRESS,motion,1,0,1767,1800,1,hit,review_required,409,409,unmeasured,development only,21.031,0 20 30 37 53 59 60,0
