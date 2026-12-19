@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from statistics import median
 
 from .types import BoundingBox, OCRToken
-from .rules import normalize
+from .rules import (address_structure, chinese_label_prefix, cjk_address_component,
+                    has_chinese_address_label, has_chinese_phone_label, normalize, phone_field_shape)
 
 
 @dataclass(frozen=True)
@@ -19,36 +20,167 @@ class Candidate:
     distance_normalized: float | None
     label_relation: bool
     multiline: bool = False
+    field_label: str | None = None
+
+
+_ADDRESS_LABEL = (
+    r"(?:(?:(?:delivery|shipping|recipient)\s+location)|"
+    r"(?:(?:sender|recipient|delivery|billing|shipping|return|residential|office|ship(?:[- ]to)?)\s+)?"
+    r"(?:(?:street|mailing|postal)\s+)?address"
+    r"|(?:ship[- ]to\s*/\s*)?alamat(?:(?:\s*(?:penerima|pengirim|penghantaran|rumah|pejabat|bil|pemulangan)){0,2}|(?:\s+(?:untuk|bagi)\s+(?:penerima|penghantaran))))"
+)
+_ADDRESS_LABEL_START = re.compile(r"^" + _ADDRESS_LABEL + r"\b")
+_COLLAPSED_ADDRESS_LABELS = {
+    "address", "deliveryaddress", "billingaddress", "shippingaddress",
+    "returnaddress", "residentialaddress", "mailingaddress", "postaladdress", "recipientaddress",
+    "streetaddress", "shiptoaddress", "shipto", "deliverylocation", "shippinglocation",
+    "recipientlocation", "alamatsuratmenyurat",
+    "alamatuntukpenerima", "alamatuntukpenghantaran", "alamatbagipenerima", "alamatbagipenghantaran",
+}
+
+
+def has_explicit_address_label(text: str) -> bool:
+    """Whether spatial context starts with an actual address field, not a name or generic recipient."""
+    label = normalize(text).strip(" :;：；")
+    words = label.split()
+    compact_prefixes = {re.sub(r"[\W_]+", "", " ".join(words[:count]))
+                        for count in range(1, min(4, len(words)) + 1)}
+    return bool(compact_prefixes & _COLLAPSED_ADDRESS_LABELS or _ADDRESS_LABEL_START.match(label)
+                or _ADDRESS_LABEL_PREFIX_TYPO.fullmatch(label)
+                or has_chinese_address_label(text))
+
+
+_PHONE_LABEL = (
+    r"(?:(?:sender|recipient|emergency|office|delivery)\s+|notif(?:y|ication)\s+(?:by|via)\s+)?"
+    r"(?:(?:no\.?|nombor)\s+telefon|tel(?:ephone)?|phone|mobile(?:\s+(?:no\.?|number))?|"
+    r"contact(?:\s+(?:no\.?|number))?|telefon(?:\s+bimbit)?|hubungi|whatsapp)"
+    r"(?:\s+(?:penerima|pengirim))?"
+)
+_COLLAPSED_PHONE_LABELS = {
+    "senderphone", "sendermobile", "sendertelephone", "sendertelefon",
+    "recipientphone", "recipientmobile", "recipienttelephone", "recipienttelefon",
+    "emergencyphone", "emergencymobile", "officephone", "officemobile",
+    "contactnumber", "contactno", "mobileno", "mobilenumber", "recipientmobilenumber",
+    "sendermobilenumber", "notifiedbyphone", "notifiedbymobile",
+    "telefonpenerima", "telefonpengirim", "telefonbimbitpenerima",
+    "telefonbimbitpengirim", "telefonbimbit", "nombortelefon",
+    "nombortelefonpenerima", "nombortelefonpengirim", "recipienttel", "sendertel",
+    "phoneno", "telefonnombor", "notel", "notelefon",
+    "deliverycontactnumber", "deliverycontactno", "deliveryphone", "deliverymobile",
+    "telephonefor", "telephonefordelivery", "mobilecontact", "phonecontact",
+    "contactfordelivery", "telefonuntukpenghantaran", "telefonuntukpenerima",
+    "telefonbagipenghantaran", "hubungipenerima",
+}
+
+def has_explicit_phone_label(text: str) -> bool:
+    label = normalize(text).strip(" :;")
+    words = label.split()
+    compact_prefixes = {re.sub(r"[\W_]+", "", " ".join(words[:count]))
+                        for count in range(1, min(4, len(words)) + 1)}
+    return bool(re.fullmatch(_PHONE_LABEL, label) or compact_prefixes & _COLLAPSED_PHONE_LABELS
+                or has_chinese_phone_label(label))
 
 
 _FIELD = re.compile(
-    r"^(?:(?:sender|recipient)\s+(?:name|address|phone|contact)|delivery\s+address|"
-    r"tel|phone|contact|telefon|hubungi|address|alamat|penerima|recipient|"
-    r"order|invoice|invois|reference|rujukan|ref)\b"
+    r"^(?:" + _ADDRESS_LABEL + r"|" + _PHONE_LABEL + r"|(?:sender|recipient)\s+name|"
+    r"penerima|recipient|order|invoice|invois|reference|rujukan|ref)\b"
 )
 _SHIPPING_FIELD = re.compile(
     r"^(?:service\s+type|routing\s+code|hub\s+code|payment|"
-    r"cod|parcel\s+weight|dimensions|quantity|shipping\s+date|tracking\s+no)\b"
+    r"cod|parcel\s+weight|dimensions|quantity|shipping\s+date|"
+    r"tracking(?:\s*(?:id|no\.?|number|code))?|"
+    r"id\s*jejak|jejak\s*(?:id|no\.?|nombor)|"
+    r"waybill(?:\s*(?:id|no\.?|number))?|awb|barcode|serial|sku|"
+    r"shipment\s+(?:ref(?:erence)?|id|no))\b"
 )
 _EXPLICIT_ADDRESS = re.compile(
-    r"^(?:(?:sender|recipient|delivery)\s+address|address|alamat(?:\s+penerima)?)"
-    r"(?:\s*[:;：；]\s*|\s+(?=(?:no\.?|unit|lot|blok|block|jalan|lorong|taman|kampung|\d+)\b))",
+    r"^" + _ADDRESS_LABEL +
+    r"(?:\s*[:;\uff1a\uff1b]\s*|\s+(?=(?:no\.?|unit|lot|blok|block|jalan|lorong|persiaran|taman|kampung|\d+)\b))",
     re.I,
 )
+_ADDRESS_LABEL_PREFIX_TYPO = re.compile(
+    r"^(?:(?:delivery|billing|shipping|mailing|recipient|residential|return)\s+)?(?:adress|addres)$", re.I,
+)
 _OCR_ADDRESS_LABEL = re.compile(
-    r"^adress\s*[:：]\s*(?=(?:no\.?|unit|lot|blok|block)\s*\d)", re.I,
+    r"^(?:(?:delivery|billing|shipping|mailing|recipient|residential|return)\s+)?"
+    r"(?:adress|addres)\s*[:：]\s*(?=(?:no\.?|unit|lot|blok|block)\s*\d)", re.I,
 )
 _ADDRESS_LINE = re.compile(
-    r"\b(?:jalan|lorong|taman|kampung|blok|block|tingkat|level|lot|unit|"
+    r"\b(?:jalan|lorong|persiaran|taman|kampung|blok|block|tingkat|level|lot|unit|"
     r"bandar|kuala|johor|selangor|penang|pulau pinang|perak|kedah|perlis|"
     r"melaka|pahang|terengganu|kelantan|sabah|sarawak|putrajaya|labuan|"
     r"negeri sembilan|malaysia|\d{5})\b|^no\.?\s*\d"
+)
+_STATE_POSTAL_LINE = re.compile(
+    r"(?:johor|selangor|penang|pulau pinang|perak|kedah|perlis|melaka|pahang|"
+    r"terengganu|kelantan|sabah|sarawak|putrajaya|labuan|negeri sembilan)\s*[0-9]{5}", re.I
 )
 
 
 def _field_boundary(token: OCRToken) -> bool:
     word = normalize(token.text)
-    return bool(_FIELD.match(word) or _SHIPPING_FIELD.match(word) or _OCR_ADDRESS_LABEL.match(word))
+    return bool(_FIELD.match(word) or _SHIPPING_FIELD.match(word) or _OCR_ADDRESS_LABEL.match(word)
+                or chinese_label_prefix(token.text) or has_explicit_phone_label(token.text)
+                or has_explicit_address_label(token.text))
+
+
+def _inline_sensitive_parts(text: str) -> tuple[str, str] | None:
+    """Split one OCR box only when an explicit field label leads a valid value."""
+    match = re.match(r"^\s*([^:：]{2,48})\s*[:：]\s*(\S.*)$", text)
+    options = [(match.group(1).strip(), match.group(2).strip())] if match else []
+    if not match:
+        # OCR often drops a colon after short labels. Try only whitespace
+        # boundaries and require both a known label and a complete value shape.
+        for boundary in re.finditer(r"\s+", text):
+            label = text[:boundary.start()].strip(" .:;：；")
+            value = text[boundary.end():].strip()
+            if label and value:
+                options.append((label, value))
+    for label, value in options:
+        if has_explicit_phone_label(label):
+            digits = re.sub(r"[^0-9]", "", normalize(value))
+            if (phone_field_shape(value) is not None
+                    or (re.fullmatch(r"[0-9+() .-]+", value) and 9 <= len(digits) <= 13)):
+                return label, value
+        if has_explicit_address_label(label) and address_structure(value).potential:
+            return label, value
+    return None
+
+
+def _address_line(text: str) -> bool:
+    return bool(_ADDRESS_LINE.search(normalize(text)) or cjk_address_component(text)
+                or address_structure(text).credible
+                or _STATE_POSTAL_LINE.search(normalize(text))
+                or
+                (re.search(r"[\u3400-\u9fff]", text) and address_structure(text).potential))
+
+
+def _extended_field_values(label: OCRToken, remaining: list[OCRToken], h: float) -> list[OCRToken]:
+    """Allow a distant same-row value only when its complete structure is explicit."""
+    phone = has_explicit_phone_label(label.text)
+    address = has_explicit_address_label(label.text)
+    if not phone and not address:
+        return []
+    values: list[OCRToken] = []
+    previous = label
+    for token in remaining:
+        if _field_boundary(token):
+            break
+        gap = token.box.x - (previous.box.x + previous.box.width)
+        # Large label/value gutters occur in two-column carrier layouts.
+        # Keep the search bounded, and accept a distant token only after the
+        # complete phone shape or credible address structure is present.
+        if gap > (14.0 if not values else 4.0) * h:
+            break
+        values.append(token)
+        text = " ".join(item.text for item in values)
+        if ((phone and phone_field_shape(text) is not None)
+                or (address and address_structure(text).credible)):
+            return values
+        if len(values) >= 4:
+            break
+        previous = token
+    return []
 
 
 def _line_run(line: list[OCRToken], h: float) -> list[OCRToken]:
@@ -101,13 +233,28 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                     candidates.append(_candidate([token], None, None, lines, li, h))
                 continue
             recovered_address = _OCR_ADDRESS_LABEL.match(token.text.lstrip())
-            if _FIELD.match(word) or recovered_address:
+            inline = None if recovered_address else _inline_sensitive_parts(token.text)
+            if inline is not None:
+                label_text, value_text = inline
+                candidates.append(Candidate([token], value_text, label_text, token.box,
+                                            token.confidence, 0, True,
+                                            field_label=label_text))
+                continue
+            chinese_field = chinese_label_prefix(token.text)
+            if (_FIELD.match(word) or recovered_address or chinese_field
+                    or has_explicit_phone_label(token.text)
+                    or has_explicit_address_label(token.text)):
                 # A label box can also contain the beginning of a value. Keep
                 # that whole box for review even when OCR splits the rest.
-                _, _, tail = token.text.partition(":")
+                fields = re.split(r"[:\uff1a]", token.text, maxsplit=1)
+                tail = fields[1] if len(fields) > 1 else ""
                 explicit_address = recovered_address or _EXPLICIT_ADDRESS.match(token.text.lstrip())
                 context_label = token
-                if explicit_address:
+                if chinese_field:
+                    label_text, tail = chinese_field
+                    context_label = OCRToken(token.token_id, label_text, token.confidence, token.box,
+                                             token.frame, token.engine)
+                elif explicit_address:
                     label_end = explicit_address.end()
                     stripped = token.text.lstrip()
                     tail = stripped[label_end:]
@@ -116,22 +263,30 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                                              token.confidence, token.box, token.frame, token.engine)
                 values = []
                 previous = token
-                for other in line[ti + 1:]:
-                    gap = other.box.x - (previous.box.x + previous.box.width)
-                    if gap > 4 * h or _field_boundary(other):
-                        break
-                    values.append(other)
-                    previous = other
+                if not tail.strip():
+                    values = _extended_field_values(context_label, line[ti + 1:], h)
+                if not values:
+                    for other in line[ti + 1:]:
+                        gap = other.box.x - (previous.box.x + previous.box.width)
+                        if gap > 4 * h or _field_boundary(other):
+                            break
+                        values.append(other)
+                        previous = other
                 if tail.strip():
                     base = _candidate([token, *values], context_label, 0, lines, li, h)
                     value = " ".join([tail.strip(), *(v.text for v in values)])
                     candidates.append(Candidate(base.tokens, value, base.context_text,
-                                                base.box, base.confidence, 0, True))
+                                                base.box, base.confidence, 0, True,
+                                                field_label=base.field_label))
                     continue
-                if ti + 1 < len(line):
-                    if values:
-                        gap = values[0].box.x - (token.box.x + token.box.width)
-                        candidates.append(_candidate(values, token, max(0, gap) / h, lines, li, h))
+                if values:
+                    gap = values[0].box.x - (token.box.x + token.box.width)
+                    candidates.append(_candidate(values, context_label, max(0, gap) / h, lines, li, h))
+                    continue
+                # A label with no value to its right can still own an
+                # aligned value below it, even when another labelled field
+                # occupies the right column on the label's line.
+                if ti + 1 < len(line) and not has_explicit_address_label(token.text):
                     continue
                 if li + 1 < len(lines):
                     nxt = _line_run(lines[li + 1], h)
@@ -139,8 +294,44 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                         continue
                     vertical = min(t.box.y for t in nxt) - (token.box.y + token.box.height)
                     aligned = abs(nxt[0].box.x - token.box.x) <= 4 * h
+                    address_label = has_explicit_address_label(token.text)
+                    if address_label:
+                        aligned = abs(nxt[0].box.x - token.box.x) <= 2 * h
+                        # Do not inherit a neighboring column's address just
+                        # because the explicit label has no inline value.
+                        right_boundary = next(
+                            (other.box.x for other in line[ti + 1:] if _field_boundary(other)), None
+                        )
+                        if right_boundary is not None:
+                            nxt = [other for other in nxt if other.box.x < right_boundary]
+                        aligned = aligned and bool(nxt)
+                        if nxt:
+                            # A compact first address row can contain only a unit
+                            # locator (for example, "UnitC-18"). Attach adjacent
+                            # aligned continuation rows only when their combined
+                            # structure becomes a credible address. Keep the
+                            # search bounded and stop at another field label.
+                            address_values = list(nxt)
+                            combined = " ".join(other.text for other in address_values)
+                            for later in lines[li + 2:li + 4]:
+                                continuation = _line_run(later, h)
+                                if (not continuation or _field_boundary(continuation[0])
+                                        or abs(continuation[0].box.x - nxt[0].box.x) > 2 * h
+                                        or not _address_line(" ".join(t.text for t in continuation))):
+                                    break
+                                row_gap = min(t.box.y for t in continuation) - max(
+                                    t.box.y + t.box.height for t in address_values
+                                )
+                                if row_gap > 1.8 * h:
+                                    break
+                                address_values.extend(continuation)
+                                combined = " ".join(other.text for other in address_values)
+                            if address_values and (_address_line(combined) or address_structure(combined).credible):
+                                nxt = address_values
+                            else:
+                                aligned = False
                     if vertical <= 1.8 * h and aligned:
-                        candidates.append(_candidate(nxt, token, max(0, vertical) / h, lines, li + 1, h))
+                        candidates.append(_candidate(nxt, context_label, max(0, vertical) / h, lines, li + 1, h))
                 continue
             if ti == 0:
                 run = _line_run(line, h)
@@ -152,7 +343,7 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
     for i, c in enumerate(candidates):
         if i in used:
             continue
-        if _ADDRESS_LINE.search(normalize(c.candidate_text)):
+        if _address_line(c.candidate_text) and not phone_field_shape(c.candidate_text):
             related = [c]
             for j in range(i + 1, len(candidates)):
                 nxt = candidates[j]
@@ -165,12 +356,22 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                 next_line = center_delta > .6 * h and gap >= -.5 * h
                 if gap > 1.8 * h or len(related) >= 4:
                     break
-                if abs(nxt.box.x - c.box.x) > 2 * h:
+                overlap = min(c.box.x + c.box.width, nxt.box.x + nxt.box.width) - max(c.box.x, nxt.box.x)
+                # Inline first rows can include the label in the original
+                # OCR line box, while the next row correctly starts at its
+                # indented value column. Require real horizontal overlap
+                # and a start on the same side of the first row, not just a
+                # loose distance or an arbitrary global column index.
+                indented_value = (
+                    c.label_relation and c.box.x < nxt.box.x <= c.box.x + .65 * c.box.width
+                    and overlap >= .60 * min(c.box.width, nxt.box.width)
+                )
+                if abs(nxt.box.x - c.box.x) > 2 * h and not indented_value:
                     continue
                 if nxt.label_relation and next_line:
                     break
                 if (j not in used and not nxt.label_relation and next_line
-                        and _ADDRESS_LINE.search(normalize(nxt.candidate_text))):
+                        and _address_line(nxt.candidate_text)):
                     if c.label_relation:
                         # A same-row OCR run may include a distant second
                         # column even though it starts at the correct x.
@@ -180,7 +381,7 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                             continue
                         if len(aligned_tokens) != len(nxt.tokens):
                             nxt = _candidate(aligned_tokens, None, None, [], 0, h)
-                            if not _ADDRESS_LINE.search(normalize(nxt.candidate_text)):
+                            if not _address_line(nxt.candidate_text):
                                 continue
                     related.append(nxt)
                     used.add(j)
@@ -190,7 +391,8 @@ def group_tokens(tokens: list[OCRToken]) -> list[Candidate]:
                 for t in value_tokens[1:]:
                     box = box.union(t.box)
                 merged.append(Candidate(value_tokens, " ".join(x.candidate_text for x in related), c.context_text,
-                                        box, min(t.confidence for t in value_tokens), c.distance_normalized, c.label_relation, True))
+                                        box, min(t.confidence for t in value_tokens), c.distance_normalized,
+                                        c.label_relation, True, c.field_label))
                 continue
         merged.append(c)
     unique: list[Candidate] = []
@@ -218,9 +420,14 @@ def _candidate(values: list[OCRToken], label: OCRToken | None, distance: float |
         for other in line:
             if other in values or other == label or _field_boundary(other):
                 continue
-            related = abs(other.box.x - box.x) <= h
-            if related and _ADDRESS_LINE.search(normalize(other.text)):
+            vertical_gap = max(other.box.y - box.y - box.height, box.y - other.box.y - other.box.height, 0)
+            related = abs(other.box.x - box.x) <= h and vertical_gap <= 1.8 * h
+            if related and _address_line(other.text):
                 neighbors.append(other.text)
-    context = " ".join(([label.text.partition(":")[0]] if label else []) + neighbors)
+    field_label = re.split(r"[:：]", label.text, maxsplit=1)[0] if label else None
+    context = " ".join(([field_label] if field_label else []) + neighbors)
+    centers = [t.box.y + t.box.height / 2 for t in values]
+    multiline = bool(centers and max(centers) - min(centers) > .6 * h)
     return Candidate(values, " ".join(t.text for t in values), context, box,
-                     min(t.confidence for t in values), distance, label is not None)
+                     min(t.confidence for t in values), distance, label is not None,
+                     multiline=multiline, field_label=field_label)
