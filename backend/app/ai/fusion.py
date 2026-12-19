@@ -394,6 +394,22 @@ def _frame_candidates(tokens: list[OCRToken], *, spatial: bool) -> list[Candidat
     return [Candidate([t], t.text, "", t.box, t.confidence, None, False) for t in tokens]
 
 
+def _merge_token(tokens: list[OCRToken], new_token: OCRToken) -> None:
+    """Keep the strongest OCR reading for an overlapping box across variants."""
+    new_norm = normalize(new_token.text)
+    for idx, old in enumerate(tokens):
+        if new_token.box.iou(old.box) <= .6:
+            continue
+        if new_norm == normalize(old.text):
+            if new_token.confidence > old.confidence:
+                tokens[idx] = new_token
+            return
+        if new_token.confidence > old.confidence + .08 or (old.confidence < .5 and new_token.confidence >= old.confidence):
+            tokens[idx] = new_token
+        return
+    tokens.append(new_token)
+
+
 def _read_variant(tokens: list[OCRToken], frame: np.ndarray, meta: FrameMeta, engine,
                   mode: str, roi: BoundingBox | None) -> None:
     image, transform, _ = prepare_frame(frame, meta, mode, roi)
@@ -402,16 +418,7 @@ def _read_variant(tokens: list[OCRToken], frame: np.ndarray, meta: FrameMeta, en
     for token in engine.read(image, variant_meta):
         box = transform.to_source(token.box, meta.width, meta.height)
         mapped = OCRToken(token.token_id, token.text, token.confidence, box, meta, engine.engine_id)
-        key = normalize(token.text)
-        for index, previous in enumerate(tokens):
-            if box.iou(previous.box) > .6 and key == normalize(previous.text):
-                # A sharper variant or a targeted reread can raise confidence
-                # without changing the recognised text or source location.
-                if mapped.confidence > previous.confidence:
-                    tokens[index] = mapped
-                break
-        else:
-            tokens.append(mapped)
+        _merge_token(tokens, mapped)
 
 
 ADDRESS_CUES = {"CUE_ADDRESS_EN", "CUE_ALAMAT_MS"}
@@ -732,6 +739,22 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
             detections, hints, used_version = _classify_candidates(
                 candidates, meta, actual, path, score_observer, verified_boxes=geometry)
             version = used_version or version
+            # Retain the main-branch recovery for weak or still-uncertain OCR
+            # after the P1 label-aware rereads have run. Exact value recovery
+            # remains the first localization path.
+            uncertain_boxes = [d.box for d in detections if d.category == "UNCERTAIN"]
+            weak_boxes = [c.box for c in candidates if c.confidence < .45]
+            retry_boxes = (weak_boxes + [b for b in uncertain_boxes if b not in weak_boxes])[:2]
+            if retry_boxes:
+                retry_mode = "unsharp" if roi is not None else "roi_upscale"
+                for target_box in retry_boxes:
+                    _read_variant(tokens, frame_bgr, meta, engine, retry_mode, target_box)
+                candidates = _frame_candidates(tokens, spatial=spatial)
+                geometry = (_verified_geometry(candidates, frame_bgr, meta, engine, warnings)
+                            if preprocess and spatial and roi is None and actual == "hybrid" else None)
+                detections, hints, used_version = _classify_candidates(
+                    candidates, meta, actual, path, score_observer, verified_boxes=geometry)
+                version = used_version or version
         except ModelUnavailable:
             if method not in {"hybrid", "ml_only"}:
                 raise
@@ -741,6 +764,8 @@ def scan_frame(frame_bgr: np.ndarray, meta: FrameMeta, engine, method: str,
             detections, hints, _ = _classify_candidates(candidates, meta, actual, path)
         low_quality = candidates and all(c.confidence < OCR_CONFIDENCE_FLOOR for c in candidates)
         status = "low_quality" if low_quality else "completed"
+    except ValueError:
+        raise
     except Exception as exc:
         from .ocr.base import OCRModelError
         code = str(exc) if isinstance(exc, OCRModelError) else "OCR_INFERENCE_FAILED"

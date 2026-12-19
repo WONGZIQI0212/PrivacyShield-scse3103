@@ -3,11 +3,32 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+import re
 from statistics import median
 
 from .types import BoundingBox, OCRToken
 from .rules import (address_structure, chinese_label_prefix, cjk_address_component,
                     has_chinese_address_label, has_chinese_phone_label, normalize, phone_field_shape)
+
+LABEL_PREFIX_RE = re.compile(
+    r"^\s*((?:no\.?\s*)?(?:tel(?:ephone|efon)?|phone|contact|mobile|hubungi|hp|h/p|whatsapp|"
+    r"delivery(?:\s+address)?|address|alamat|penerima|recipient|kediaman|residence|"
+    r"order(?:\s*(?:id|no))?|pesanan|invois|invoice|reference|rujukan|ref))\b"
+    r"(?:\s*[:;.]\s*(.*)|\s+(.+))?$",
+    re.IGNORECASE,
+)
+ADDRESS_HINT_RE = re.compile(
+    r"\b(?:no\.?\s*\d|unit\s*[a-z0-9-]|jalan|lorong|taman|kampung|bandar|blok|block|tingkat|lot\s*\d)"
+)
+
+
+def _split_label(text: str) -> tuple[str, str] | None:
+    match = LABEL_PREFIX_RE.match(text)
+    if not match:
+        return None
+    prefix = match.group(1).strip()
+    tail = (match.group(2) if match.group(2) is not None else match.group(3) or "").strip()
+    return prefix, tail
 
 
 @dataclass(frozen=True)

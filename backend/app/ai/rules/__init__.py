@@ -192,7 +192,7 @@ def normalize_v1(text: str) -> str:
     """Exact normalization used by the existing trained v1 feature pipeline."""
     text = unicodedata.normalize("NFKC", text).casefold()
     text = re.sub(r"\s+", " ", text).strip()
-    return re.sub(r"(?<=\d)o|o(?=\d)", "0", text)
+    return re.sub(r"(?<=\d)o+|o+(?=\d)", lambda match: "0" * len(match.group(0)), text)
 
 
 def _clean(text: str) -> str:

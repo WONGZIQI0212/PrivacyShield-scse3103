@@ -110,7 +110,7 @@
       "finished_at": null,
       "issues": [],
       "limitations": [
-        "Design preview only. No protected output has been generated."
+        "Sampled OCR may miss text. Inspect the rendered video before confirmation."
       ],
       "method_versions": {},
       "started_at": null,
@@ -264,7 +264,7 @@
       "finished_at": null,
       "issues": [],
       "limitations": [
-        "Design preview only. No protected output has been generated."
+        "Sampled OCR may miss text. Inspect the rendered video before confirmation."
       ],
       "method_versions": {},
       "started_at": null,

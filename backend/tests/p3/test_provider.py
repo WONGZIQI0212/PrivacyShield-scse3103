@@ -185,6 +185,8 @@ def test_review_validation_atomicity_and_export_gate(ctx):
         statuses = list(pool.map(lambda _: c.put(url + "/review", json=review).status_code, range(2)))
     assert sorted(statuses) == [200, 409]
     assert c.get(url).json()["review_complete"]
+    assert c.post(url + "/render", json={"revision": 0}).status_code == 409
+    assert c.post(url + "/render", json={"revision": 1}).status_code == 202
     assert c.post(url + "/render", json={"revision": 1}).status_code == 409
     assert c.get(url + "/export").status_code == 409
     with store.connect() as db:
@@ -236,6 +238,8 @@ def test_camera_uses_same_engine_and_rejects_replays(ctx):
         ws.send_json(message)
         result = ws.receive_json()
         assert result["detections"][0]["category"] == "PHONE" and "012-345" not in json.dumps(result)
+        ws.send_json(dict(message, seq=2, captured_monotonic_ms=10))
+        assert ws.receive_json()["scan"]["coverage"] == "unscanned"
         ws.send_json(message)
         assert ws.receive_json()["error"]["code"] == "CAMERA_FRAME_INVALID"
 
@@ -251,3 +255,313 @@ def test_webm_decode(tmp_path):
         output.mux(stream.encode())
     probe = inspect_video(path, "webm")
     assert probe.video.duration_ms == 1000
+
+
+def render_and_wait(c, url, revision):
+    response = c.post(url+"/render", json={"revision": revision})
+    assert response.status_code == 202, response.text
+    for _ in range(400):
+        job = c.get(url).json()
+        if job["status"] not in ("rendering", "verifying"):
+            return job
+        time.sleep(.03)
+    pytest.fail("Render timeout")
+
+
+def test_output_roundtrip(ctx):
+    c, engine, _, store = ctx
+    url, job = completed(ctx)
+    assert job["tracks"] and "baseline" not in job
+    assert c.post(url+"/render", json={"revision": 0}).status_code == 409
+    assert c.put(url+"/review", json=payload(job)).status_code == 200
+    engine.mode = "empty"
+    checked = render_and_wait(c, url, 1)
+    assert checked["status"] == "ready_for_confirmation", checked["error"]
+    assert checked["verification"]["checked_frame_count"] >= 4
+    assert c.get(url+"/export").status_code == 409
+    assert c.post(url+"/confirm", json=dict(revision=1, confirm_reviewed=False)).status_code == 422
+    assert c.post(url+"/confirm", json=dict(revision=1, confirm_reviewed=True)).status_code == 200
+    assert c.get(url+"/export", headers={"range": "bytes=0-7"}).status_code == 206
+    assert c.get(url+"/export").content == c.get(url+"/rendered-preview").content
+    report = c.get(url+"/report").json()
+    assert report["user_confirmed"] and report["counts"]["applied_masks"] == 4
+    assert "012-345" not in json.dumps(report)
+    path = store.media(job["job_id"], ".mp4")
+    with av.open(str(path)) as video:
+        frames = [f.to_ndarray(format="bgr24") for f in video.decode(video=0)]
+        assert len(frames) == 40 and all(f[20:40, 20:100].mean() < 5 for f in frames)
+    path.write_bytes(b"changed")
+    assert c.get(url+"/export").status_code == 409
+    assert c.delete(url).status_code == 204 and not path.exists()
+
+
+def test_known_gap_requires_correction(ctx):
+    c, engine, *_ = ctx
+    url, job = completed(ctx)
+    review = json.loads(json.dumps(payload(job)))
+    review["masks"][0]["keyframes"][0]["box"]["width"] = 2
+    assert c.put(url+"/review", json=review).status_code == 200
+    engine.mode = "empty"
+    checked = render_and_wait(c, url, 1)
+    assert checked["status"] == "verification_review"
+    issue = checked["verification"]["issues"][0]
+    assert issue["reason"] == "mask_gap"
+    body = dict(revision=1, issue_ids=[issue["issue_id"]], note="test")
+    assert c.post(url+"/verification/resolve", json=dict(body, action="dismiss_false_positive")).status_code == 422
+    assert c.post(url+"/verification/resolve", json=dict(body, action="re_edit")).status_code == 200
+    assert c.get(url+"/rendered-preview").status_code == 409
+    assert c.put(url+"/review", json=dict(payload(job), revision=2)).status_code == 200
+    assert render_and_wait(c, url, 3)["status"] == "ready_for_confirmation"
+
+
+def test_residual_and_specific_disposition(ctx):
+    c, *_ = ctx
+    url, job = completed(ctx)
+    assert c.put(url+"/review", json=payload(job)).status_code == 200
+    checked = render_and_wait(c, url, 1)
+    issues = checked["verification"]["issues"]
+    assert len(issues) > 1 and checked["status"] == "verification_review"
+    body = dict(revision=1, issue_ids=[issues[0]["issue_id"]], action="dismiss_false_positive")
+    assert c.post(url+"/verification/resolve", json=body).status_code == 422
+    assert c.post(url+"/verification/resolve", json=dict(body, note="Staged false alarm")).status_code == 200
+    second = render_and_wait(c, url, 2)
+    assert sum(i["resolved"] for i in second["verification"]["issues"]) == 1
+    assert c.get(url+"/export").status_code == 409
+    assert c.get(url+"/report").json()["counts"]["reviewed_false_positives"] == 1
+
+
+def test_failed_verification(ctx):
+    c, engine, _, store = ctx
+    url, job = completed(ctx)
+    assert c.put(url+"/review", json=payload(job)).status_code == 200
+    engine.mode = "fail"
+    checked = render_and_wait(c, url, 1)
+    assert checked["verification"]["status"] == "failed"
+    assert c.get(url+"/export").status_code == 409
+    assert not list(store.root.glob("*.mp4"))
+
+
+def test_adaptive_and_fixed2(ctx):
+    c, engine, raw, store = ctx
+    for mode in ("adaptive", "fixed2"):
+        engine.times.clear()
+        result = c.post(API+"/jobs?sampling="+mode, files={"file": ("test.mp4", raw)})
+        url = API+"/jobs/"+result.json()["job_id"]
+        job = wait(c, url)
+        times = sorted(engine.times) + [4000]
+        assert max(b-a for a, b in zip(times, times[1:])) <= 1000
+        assert len(times) == 9 if mode == "fixed2" else len(times) >= 5
+        assert job["tracks"]
+
+
+def test_audio_and_vfr(ctx, tmp_path):
+    from fractions import Fraction
+    c, engine, _, store = ctx
+    engine.mode = "empty"
+    path = tmp_path/"audio.mp4"
+    with av.open(str(path), "w") as out:
+        video = out.add_stream("libx264", rate=10)
+        video.width, video.height = 320, 180
+        video.pix_fmt = "yuv420p"
+        video.codec_context.time_base = Fraction(1, 1000)
+        sound = out.add_stream("aac", rate=48000)
+        sound.layout = "mono"
+        for i in range(10):
+            frame = av.VideoFrame.from_ndarray(np.full((180, 320, 3), 130, np.uint8), format="bgr24")
+            frame.pts, frame.time_base = i*100+(20 if i == 3 else 0), Fraction(1, 1000)
+            out.mux(video.encode(frame))
+            tone = np.sin(np.arange(4800)*2*np.pi*440/48000).astype(np.float32)
+            audio = av.AudioFrame.from_ndarray(tone[None, :], format="fltp", layout="mono")
+            audio.sample_rate, audio.pts, audio.time_base = 48000, i*4800, Fraction(1, 48000)
+            out.mux(sound.encode(audio))
+        out.mux(video.encode())
+        out.mux(sound.encode())
+    url = API+"/jobs/"+upload(c, path.read_bytes()).json()["job_id"]
+    job = wait(c, url)
+    assert job["video"]["variable_frame_rate"]
+    assert c.put(url+"/review", json=payload(job)).status_code == 200
+    result = render_and_wait(c, url, 1)
+    assert result["status"] == "ready_for_confirmation", result["error"]
+    assert result["video"]["audio_preservation"] == "preserved"
+    with av.open(str(store.media(job["job_id"], ".mp4"))) as output:
+        assert sum(f.samples for f in output.decode(audio=0)) >= 48000
+
+
+def test_styles_and_interpolation():
+    from backend.app.api.models import Mask
+    from backend.app.video.output import box_at, protect
+    mask = Mask(mask_id=uuid4(), source_detection_id=None, track_id=None,
+                category=None, proposed_category=None, style="solid", strength=1,
+                start_ms=10, end_ms=110, review_status="edited",
+                keyframes=[dict(time_ms=t, source="user", box=dict(x=x, y=0, width=20, height=20))
+                           for t, x in [(10, 0), (90, 40)]])
+    assert not box_at(mask, 9) and not box_at(mask, 110)
+    assert box_at(mask, 50).x == 20 and box_at(mask, 109).x == 40
+    for style in ("solid", "blur", "pixelate"):
+        mask.style = style
+        frame = np.random.default_rng(1).integers(0, 255, (20, 60, 3), dtype=np.uint8)
+        original = frame.copy()
+        protect(frame, [mask], 50)
+        assert np.array_equal(original[:, :20], frame[:, :20])
+        assert not np.array_equal(original[:, 20:40], frame[:, 20:40])
+
+
+def test_artifact_roundtrip_and_validation(tmp_path):
+    import hashlib
+    from backend.app.api.artifacts import snapshot
+    row = dict(experiment_id="sampling_ablation", artifact_id="test_v1", dataset_version="fixture",
+               status="complete", created_at="2026-12-13T00:00:00Z")
+    metric = dict(tp=0, fp=0, fn=0, precision_denominator=0, recall_denominator=0,
+                  precision=None, recall=None, f1=None)
+    data = dict(**row, schema_version=3, split_manifest_hash="a"*64, frozen_configuration_hash="b"*64,
+                method_versions={"sampling": "fixture"}, evaluation_partition="synthetic_validation",
+                partition_counts=dict(synthetic_train=0, synthetic_validation=1, synthetic_test=0,
+                                      recorded_validation=0, recorded_final_test=0),
+                machine=dict(cpu="fixture", os="Windows", ram_gb=8, gpu_used=False),
+                dataset_composition={}, configuration={}, selection=None, calibration=None, ocr_benchmarks=[],
+                tracking_results={}, sampling_results={}, verification_results={}, cross_validation=[],
+                protocol=dict(unit="frame_instance", iou_threshold=None, uncertainty_policy="review", seed=42),
+                metrics={"test": metric}, comparisons={}, latency_ms={}, memory_mb={}, slices={},
+                sanitized_failures=[], limitations=[])
+    path = tmp_path/"test_v1.json"
+
+    def publish_fixture():
+        path.write_text(json.dumps(data))
+        row["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        (tmp_path/"manifest.json").write_text(json.dumps(dict(schema_version=3, split_manifest_hash="a"*64,
+                                                              experiments=[row])))
+
+    publish_fixture()
+    with TestClient(create_app(tmp_path/"private", {}, artifacts=tmp_path), base_url=BASE) as c:
+        assert c.get(API+"/evaluation/artifacts/test_v1").json()["metrics"]["test"]["precision"] is None
+        path.write_text("{}")
+        assert c.get(API+"/evaluation/artifacts/test_v1").status_code == 200
+        with pytest.raises(ValueError):
+            snapshot(tmp_path)
+    metric["precision"] = 0
+    publish_fixture()
+    with pytest.raises(ValueError):
+        snapshot(tmp_path)
+    metric["precision"] = None
+    data["limitations"] = ["Tel: 012-345 6789"]
+    publish_fixture()
+    with pytest.raises(ValueError):
+        snapshot(tmp_path)
+
+
+def test_motion_and_association():
+    from backend.app.api.models import Box
+    from backend.app.ai.types import AssociationHint
+    from backend.app.video.tracking import movement, cost
+    prev = np.zeros((180, 320), np.uint8)
+    cv2.putText(prev, "LABEL", (48, 95), cv2.FONT_HERSHEY_SIMPLEX, 1.2, 255, 2)
+    initial = Box(x=40, y=50, width=140, height=60)
+    next_frame = cv2.warpAffine(prev, np.float32([[1, 0, 6], [0, 1, -3]]), (320, 180))
+    moved = movement(prev, next_frame, initial)
+    assert abs(moved.x-46) <= 1 and abs(moved.y-47) <= 1
+    old = AssociationHint("a", "label", [], .9)
+    new = AssociationHint("b", "other", [], .9)
+    assert cost(initial, moved, old, old, True) is not None
+    assert cost(initial, moved, old, new, False) is None
+    assert cost(initial, moved, old, None, True) is None
+
+
+def test_encoder_failure_cleans_files(ctx, monkeypatch):
+    from backend.app.video import output
+    c, _, _, store = ctx
+    url, job = completed(ctx)
+    def broken(job, source, temp, *args):
+        temp.write_bytes(b"partial")
+        raise OSError("simulated failure")
+    monkeypatch.setattr(output, "encode", broken)
+    assert c.put(url+"/review", json=payload(job)).status_code == 200
+    assert render_and_wait(c, url, 1)["error"]["code"] == "RENDER_FAILED"
+    assert not list(store.root.glob("*.part"))
+    assert c.get(url+"/rendered-preview").status_code == 409
+
+
+def test_adaptive_retry_budget():
+    from types import SimpleNamespace
+    from backend.app.video.sampling import Scheduler
+    job = SimpleNamespace(sampling="adaptive", capture_events=[])
+    scheduler = Scheduler(job, list(range(0, 2000, 100)))
+    gray = np.zeros((100, 100), dtype=np.uint8)
+    assert scheduler.step(gray, 0, False)[0] == "max_gap"
+    assert scheduler.step(gray, 300, True)[0] == "retry"
+    assert scheduler.step(gray, 600, True)[0] is None
+    assert scheduler.step(gray, 1000, True)[0] == "max_gap"
+    assert scheduler.step(255-gray, 1300, False) == ("cut", True)
+
+
+def test_https_shell_and_origin(tmp_path, monkeypatch):
+    from backend.app import main
+    origin = "https://phone.test:8443"
+    monkeypatch.setenv("PRIVACYSHIELD_HTTPS_ORIGIN", origin)
+    monkeypatch.setattr(main, "ROOT", tmp_path)
+    dist = tmp_path/"frontend/dist"
+    dist.mkdir(parents=True)
+    (dist/"index.html").write_text("shell")
+    with TestClient(create_app(tmp_path/"private", {}), base_url=origin) as c:
+        for path in ("/", "/lab", "/camera", f"/jobs/{uuid4()}/review"):
+            assert c.get(path).text == "shell"
+        assert c.get(API+"/session").status_code == 200
+        assert c.get(API+"/health", headers={"origin": ORIGIN}).status_code == 403
+        assert c.get("/private/jobs.sqlite").status_code == 404
+
+
+def test_unseen_flash_blocks_export_even_if_analysis_empty(ctx, tmp_path):
+    from scripts.benchmark_p3 import generate as generate_fixture, CASES
+    c, engine, _, _ = ctx
+    clip = tmp_path/"flashes.mp4"
+    generate_fixture(clip, CASES["flashes"])
+    original = engine.read
+
+    def brief(image, meta, roi=None):
+        if 100 <= meta.time_ms < 500:
+            return original(image, meta, roi)
+        return []
+
+    engine.read = brief
+    url = API+"/jobs/"+upload(c, clip.read_bytes()).json()["job_id"]
+    job = wait(c, url)
+    assert not job["detections"]
+    assert c.put(url+"/review", json=payload(job)).status_code == 200
+    checked = render_and_wait(c, url, 1)
+    assert checked["status"] == "verification_review"
+    assert checked["verification"]["issues"][0]["start_ms"] == 100
+    assert c.get(url+"/export").status_code == 409
+
+
+def test_accepts_above_1080p_and_persists_edited_mask_size_to_output(ctx, tmp_path):
+    large = tmp_path/"large.mp4"
+    with av.open(str(large), "w", format="mp4") as out:
+        stream = out.add_stream("libx264", rate=10)
+        stream.width, stream.height, stream.pix_fmt = 2048, 1200, "yuv420p"
+        frame = av.VideoFrame.from_ndarray(np.full((1200, 2048, 3), 240, np.uint8), format="bgr24")
+        for _ in range(10):
+            out.mux(stream.encode(frame))
+        out.mux(stream.encode())
+    assert inspect_video(large, "mp4").video.width == 2048
+
+    c, engine, _, store = ctx
+    url, job = completed(ctx)
+    review = json.loads(json.dumps(payload(job)))
+    edited = {"x": 0, "y": 0, "width": 200, "height": 80}
+    for m in review["masks"]:
+        m["review_status"] = "edited"
+        for k in m["keyframes"]:
+            k["box"] = edited
+            k["source"] = "user"
+    for r in review["detection_reviews"]:
+        r["decision"] = "edited"
+    assert c.put(url+"/review", json=review).status_code == 200
+    saved = c.get(url).json()
+    assert saved["masks"][0]["keyframes"][0]["box"] == edited
+    engine.mode = "empty"
+    checked = render_and_wait(c, url, saved["revision"])
+    assert checked["status"] == "ready_for_confirmation", checked["error"]
+    assert c.post(url+"/confirm", json=dict(revision=saved["revision"], confirm_reviewed=True)).status_code == 200
+    path = store.media(job["job_id"], ".mp4")
+    with av.open(str(path)) as video:
+        frames = [f.to_ndarray(format="bgr24") for f in video.decode(video=0)]
+        assert all(f[0:80, 0:200].mean() < 5 for f in frames)

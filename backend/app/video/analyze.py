@@ -116,6 +116,7 @@ def analyze(job, path, probe, engine, save, cancelled):
     for index, frame in decoded(path, probe, cancelled):
         start = probe.times[index]
         end = probe.times[index+1] if index+1 < len(probe.times) else duration
+        close_active_intervals(job, start)
         image = oriented(frame, probe.angle)
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         weak = next((key for key, (tr, _, _) in tracker.active.items()

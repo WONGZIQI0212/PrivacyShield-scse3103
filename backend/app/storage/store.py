@@ -1,15 +1,16 @@
 """SQLite is authoritative. A worker can update an existing job but never recreate one."""
 from contextlib import contextmanager
 import hashlib
+import os
 from pathlib import Path
 import secrets
 import sqlite3
 from time import time
 from uuid import UUID
 
-from ..api.models import Error, Job
+from ..api.models import Error, StoredJob
 
-TTL = 86400
+TTL = max(60, int(os.getenv("PRIVACYSHIELD_TTL_SECONDS", "86400")))
 
 
 def digest(token):
@@ -52,8 +53,10 @@ class Store:
         finally:
             db.close()
 
-    def media(self, job_id):
-        path = self.root / (str(UUID(str(job_id))) + ".media")
+    def media(self, job_id, suffix=".media"):
+        if suffix not in (".media", ".mp4", ".part"):
+            raise ValueError("Bad suffix")
+        path = self.root / (str(UUID(str(job_id))) + suffix)
         if path.is_symlink():
             raise ValueError("Unsafe media path")
         return path
@@ -85,13 +88,19 @@ class Store:
         with self.connect() as db:
             row = db.execute("SELECT payload FROM jobs WHERE id=? AND owner=? AND expires>?",
                              (str(job_id), owner, time())).fetchone()
-        return Job.model_validate_json(row[0]) if row else None
+        return StoredJob.model_validate_json(row[0]) if row else None
 
-    def save(self, job, review=None):
+    def save(self, job, review=None, *, previous=None, version=None):
         expected = review.revision if review else job.revision
+        if version is not None:
+            expected = version
+        if review:
+            previous = "review_required"
         with self.connect() as db:
-            updated = db.execute("UPDATE jobs SET payload=?,revision=? WHERE id=? AND revision=? AND expires>?",
-                                 (job.model_dump_json(), job.revision, str(job.job_id), expected, time()))
+            updated = db.execute("UPDATE jobs SET payload=?,revision=? WHERE id=? AND revision=? AND expires>? "
+                                 "AND (? IS NULL OR json_extract(payload, '$.status')=?)",
+                                 (job.model_dump_json(), job.revision, str(job.job_id), expected,
+                                  time(), previous, previous))
             if not updated.rowcount:
                 return False
             if review:
@@ -109,12 +118,13 @@ class Store:
         return bool(deleted.rowcount)
 
     def unlink(self, job_id):
-        try:
-            self.media(job_id).unlink(missing_ok=True)
-        except PermissionError:
-            # Windows may hold the source until the decoder/response closes.
-            return False
-        return True
+        ok = True
+        for suffix in (".media", ".mp4", ".part"):
+            try:
+                self.media(job_id, suffix).unlink(missing_ok=True)
+            except (PermissionError, ValueError):
+                ok = False
+        return ok
 
     def cleanup(self, restart=False):
         with self.connect() as db:
@@ -128,16 +138,23 @@ class Store:
             with self.connect() as db:
                 rows = db.execute("SELECT id,payload FROM jobs").fetchall()
             known = {key for key, _ in rows}
-            for path in self.root.glob("*.media"):
+            for path in self.root.iterdir():
+                if path.suffix not in (".media", ".part", ".mp4"):
+                    continue
                 try:
                     key = str(UUID(path.stem))
                 except ValueError:
                     continue
-                if key == path.stem and key not in known and not path.is_symlink():
-                    self.unlink(key)
+                if key == path.stem and (key not in known or path.suffix == ".part") and not path.is_symlink():
+                    path.unlink(missing_ok=True)
             for key, data in rows:
-                job = Job.model_validate_json(data)
-                if job.status in ("queued", "validating", "analyzing") or not self.media(key).is_file():
+                job = StoredJob.model_validate_json(data)
+                output = self.media(key, ".mp4")
+                published = job.status in ("ready", "ready_for_confirmation", "verification_review")
+                if not published:
+                    output.unlink(missing_ok=True)
+                if (job.status in ("queued", "validating", "analyzing", "rendering", "verifying")
+                        or not self.media(key).is_file() or (published and not output.is_file())):
                     job.status = "failed"
                     job.error = Error(code="DECODER_FAILED", message="Interrupted job. Upload again.")
                     self.save(job)

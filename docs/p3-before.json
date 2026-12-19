@@ -1,0 +1,292 @@
+{
+  "fixture_sha256": "475ac38747eaabb2b8a3496b8ab12cd5871687ec822a88616a018594a3f05f73",
+  "model_sha256": "3fbab050209aa9dfefbd1e8b2a9a73f8c032c3135a59f38582af260fb3381ae8",
+  "ocr_manifest_sha256": "b410e71d1c043b2375e66487fd498565efdbcb376a256369a407fa66a96e1806",
+  "source": {
+    "__init__.py": "f888a12a5cdd7c4b845d29db7cd2e377ccb001fcc98ed3b4199e70ce9d36d785",
+    "analyze.py": "cf99cee69787bcf9bed1bfb84758e1ff14f5db9e90a511ebaa0cf3a67bba3fab",
+    "ingest.py": "5976e62652187d3d768cb927ebf8c27c586390e2fbf5526484a87d4f2efb5286",
+    "output.py": "2d4f4b45d5a42b492b3b2e816d3c283f54d8d78a2a44946953faf89804eea02d",
+    "sampling.py": "05d81464e278da91af61104b0ccceeb31224061da849494a7449222e30523678",
+    "tracking.py": "4e7bceae7cc2b04b37386e58d225fb9753f98ecce7d8d5605338024dea0eb35f",
+    "worker.py": "f72dacd75d3b9b4600cf1927e5f5e38d6ed218ebed61b09234320e1fb6eb30d4"
+  },
+  "runs": {
+    "fixed": {
+      "rows": [
+        {
+          "clip": "cards",
+          "sha256": "b51b5d1dbb381951cdb17af526524534eb087ff47084b13af3089d699f8002d8",
+          "counts": {
+            "tp": 20,
+            "fp": 10,
+            "fn": 0,
+            "fully_covered": 20,
+            "phone": 10,
+            "phone_covered": 10,
+            "address": 10,
+            "address_covered": 10,
+            "events": 2,
+            "detected_events": 2,
+            "covered_events": 2,
+            "masked_negative_frames": 5,
+            "mask_pixels": 1039650
+          },
+          "seconds": 37.73,
+          "scans": 4,
+          "reasons": {
+            "fixed": 4
+          },
+          "tracks": 2,
+          "gaps": 2,
+          "verify_scans": 9,
+          "gate": "passed",
+          "residuals": 0,
+          "versions": {
+            "model": "lr_my_v1",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "lk-v1",
+            "sampling": "fixed"
+          }
+        },
+        {
+          "clip": "flashes",
+          "sha256": "6fd5c852db535ba8ee10291a4680efce8c9613741562d55799bf4f770aa2d0c0",
+          "counts": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 14,
+            "fully_covered": 0,
+            "phone": 9,
+            "phone_covered": 0,
+            "address": 5,
+            "address_covered": 0,
+            "events": 3,
+            "detected_events": 0,
+            "covered_events": 0,
+            "masked_negative_frames": 0,
+            "mask_pixels": 0
+          },
+          "seconds": 11.9,
+          "scans": 4,
+          "reasons": {
+            "fixed": 4
+          },
+          "tracks": 0,
+          "gaps": 0,
+          "verify_scans": 4,
+          "gate": "passed",
+          "residuals": 0,
+          "versions": {
+            "model": "unavailable",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "lk-v1",
+            "sampling": "fixed"
+          }
+        },
+        {
+          "clip": "motion",
+          "sha256": "db285c16736573f686f5671b04266d404734247f6c6fa9b82b21b243874f7ebf",
+          "counts": {
+            "tp": 23,
+            "fp": 7,
+            "fn": 11,
+            "fully_covered": 22,
+            "phone": 20,
+            "phone_covered": 12,
+            "address": 14,
+            "address_covered": 10,
+            "events": 3,
+            "detected_events": 3,
+            "covered_events": 0,
+            "masked_negative_frames": 3,
+            "mask_pixels": 870440
+          },
+          "seconds": 18.09,
+          "scans": 4,
+          "reasons": {
+            "fixed": 4
+          },
+          "tracks": 2,
+          "gaps": 2,
+          "verify_scans": 10,
+          "gate": "passed",
+          "residuals": 0,
+          "versions": {
+            "model": "lr_my_v1",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "lk-v1",
+            "sampling": "fixed"
+          }
+        }
+      ],
+      "total": {
+        "tp": 43,
+        "fp": 17,
+        "fn": 25,
+        "fully_covered": 42,
+        "phone": 39,
+        "phone_covered": 22,
+        "address": 29,
+        "address_covered": 20,
+        "events": 8,
+        "detected_events": 5,
+        "covered_events": 2,
+        "masked_negative_frames": 8,
+        "mask_pixels": 1910090
+      },
+      "metrics": {
+        "tp": 43,
+        "fp": 17,
+        "fn": 25,
+        "precision_denominator": 60,
+        "recall_denominator": 68,
+        "precision": 0.7166666666666667,
+        "recall": 0.6323529411764706,
+        "f1": 0.671875
+      }
+    },
+    "adaptive": {
+      "rows": [
+        {
+          "clip": "cards",
+          "sha256": "b51b5d1dbb381951cdb17af526524534eb087ff47084b13af3089d699f8002d8",
+          "counts": {
+            "tp": 20,
+            "fp": 10,
+            "fn": 0,
+            "fully_covered": 20,
+            "phone": 10,
+            "phone_covered": 10,
+            "address": 10,
+            "address_covered": 10,
+            "events": 2,
+            "detected_events": 2,
+            "covered_events": 2,
+            "masked_negative_frames": 5,
+            "mask_pixels": 1039650
+          },
+          "seconds": 19.25,
+          "scans": 4,
+          "reasons": {
+            "max_gap": 4
+          },
+          "tracks": 2,
+          "gaps": 2,
+          "verify_scans": 9,
+          "gate": "passed",
+          "residuals": 0,
+          "versions": {
+            "model": "lr_my_v1",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "lk-v1",
+            "sampling": "adaptive"
+          }
+        },
+        {
+          "clip": "flashes",
+          "sha256": "6fd5c852db535ba8ee10291a4680efce8c9613741562d55799bf4f770aa2d0c0",
+          "counts": {
+            "tp": 12,
+            "fp": 22,
+            "fn": 2,
+            "fully_covered": 12,
+            "phone": 9,
+            "phone_covered": 7,
+            "address": 5,
+            "address_covered": 5,
+            "events": 3,
+            "detected_events": 3,
+            "covered_events": 2,
+            "masked_negative_frames": 12,
+            "mask_pixels": 918287
+          },
+          "seconds": 34.08,
+          "scans": 9,
+          "reasons": {
+            "max_gap": 1,
+            "change": 8
+          },
+          "tracks": 4,
+          "gaps": 4,
+          "verify_scans": 16,
+          "gate": "passed",
+          "residuals": 0,
+          "versions": {
+            "model": "unavailable",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "lk-v1",
+            "sampling": "adaptive"
+          }
+        },
+        {
+          "clip": "motion",
+          "sha256": "db285c16736573f686f5671b04266d404734247f6c6fa9b82b21b243874f7ebf",
+          "counts": {
+            "tp": 33,
+            "fp": 14,
+            "fn": 1,
+            "fully_covered": 31,
+            "phone": 20,
+            "phone_covered": 18,
+            "address": 14,
+            "address_covered": 13,
+            "events": 3,
+            "detected_events": 3,
+            "covered_events": 1,
+            "masked_negative_frames": 3,
+            "mask_pixels": 1365688
+          },
+          "seconds": 52.54,
+          "scans": 14,
+          "reasons": {
+            "max_gap": 1,
+            "change": 13
+          },
+          "tracks": 3,
+          "gaps": 2,
+          "verify_scans": 28,
+          "gate": "passed",
+          "residuals": 0,
+          "versions": {
+            "model": "lr_my_v1",
+            "rules": "my_v1",
+            "ocr": "rapidocr",
+            "tracking": "lk-v1",
+            "sampling": "adaptive"
+          }
+        }
+      ],
+      "total": {
+        "tp": 65,
+        "fp": 46,
+        "fn": 3,
+        "fully_covered": 63,
+        "phone": 39,
+        "phone_covered": 35,
+        "address": 29,
+        "address_covered": 28,
+        "events": 8,
+        "detected_events": 8,
+        "covered_events": 5,
+        "masked_negative_frames": 20,
+        "mask_pixels": 3323625
+      },
+      "metrics": {
+        "tp": 65,
+        "fp": 46,
+        "fn": 3,
+        "precision_denominator": 111,
+        "recall_denominator": 68,
+        "precision": 0.5855855855855856,
+        "recall": 0.9558823529411765,
+        "f1": 0.7262569832402236
+      }
+    }
+  }
+}

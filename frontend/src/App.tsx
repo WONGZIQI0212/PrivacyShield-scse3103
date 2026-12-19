@@ -253,6 +253,7 @@ function Upload({
   onReady: (id: string) => void;
   onDirty: (v: boolean) => void;
 }) {
+  const [sampling, setSampling] = useState<"fixed" | "fixed2" | "adaptive">("adaptive");
   const [f, setF] = useState<File | null>(null),
     [info, setInfo] = useState(""),
     [busy, setBusy] = useState(false),
@@ -342,6 +343,7 @@ function Upload({
     setProgress(null);
     try {
       const id = await api.upload(f, {
+        sampling,
         signal: abort.signal,
         onProgress: setProgress,
       });
@@ -516,6 +518,20 @@ function Upload({
                 {problem || error}
               </p>
             )}
+            <label>
+              Scan frequency{" "}
+              <select disabled={busy} value={sampling}
+                onChange={(e) => setSampling(e.target.value as typeof sampling)}>
+                <option value="fixed">Once per second</option>
+                <option value="fixed2">Twice per second</option>
+                <option value="adaptive">Adaptive to motion and scene changes</option>
+              </select>
+            </label>
+            <p className="mu">
+              {sampling === "adaptive"
+                ? "Scans more often when text or motion changes. Processing can take longer."
+                : "Text that appears between scans may be missed."}
+            </p>
             <div className="acts start-actions">
               <button
                 className="pri"

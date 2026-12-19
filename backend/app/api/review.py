@@ -13,11 +13,14 @@ def apply_review(job: Job, review: Review):
             or len(resolved) != len(review.resolved_interval_ids) or not resolved <= intervals.keys()):
         raise ValueError("INVALID_MASK")
     for m in review.masks:
-        if m.mask_id in ids or m.track_id is not None or m.end_ms > job.video.duration_ms:
+        if m.mask_id in ids or m.end_ms > job.video.duration_ms:
             raise ValueError("INVALID_MASK")
         ids.add(m.mask_id)
         for key in m.keyframes:
             key.box.check(job.video)
+        source = by_id.get(m.source_detection_id)
+        if m.track_id != (source.track_id if source else None):
+            raise ValueError("INVALID_MASK")
         if m.source_detection_id:
             if m.source_detection_id not in by_id or m.source_detection_id in linked:
                 raise ValueError("INVALID_MASK")
