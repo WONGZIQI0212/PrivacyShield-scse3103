@@ -217,8 +217,9 @@ def main():
     load_frame = _image_loader(args.images, labels)
     engine = load_ocr_engine(args.engine, args.models)
     root = Path(__file__).resolve().parents[2]
-    sources = [Path(__file__), *sorted((root / "backend/app/ai").rglob("*.py")),
-               root / "backend/app/ai/rules/my_v1.json"]
+    source_root = root / "backend/app/ai"
+    sources = [Path(__file__), *sorted(source_root.rglob("*.py")),
+               *sorted((source_root / "rules").glob("my_v*.json"))]
     implementation = _digest({
         path.relative_to(root).as_posix():
             sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()

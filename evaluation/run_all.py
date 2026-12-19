@@ -13,7 +13,7 @@ EXPERIMENTS = ("baseline_format_rules", "ml_hybrid", "ocr_easy_rapid", "preproce
 
 
 def run(root: Path, train_model: bool = True) -> dict:
-    data = root / "evaluation" / "private" / "synthetic_my_v1.jsonl"
+    data = root / "evaluation" / "private" / "synthetic_my_v2.jsonl"
     dataset = write_dataset(data)
     model = train(data, root / "models" / "ml") if train_model else None
     manifest = {"schema_version": 3, "dataset_version": dataset["version"],

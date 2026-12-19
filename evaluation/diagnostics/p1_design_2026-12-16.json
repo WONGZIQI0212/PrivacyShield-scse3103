@@ -1,0 +1,111 @@
+{
+  "scope": "Synthetic design checks only. Excluded from recorded evaluation.",
+  "date": "2026-12-16",
+  "branch": "feature/p1-recorded-evaluation",
+  "revision": "9b9fcf0",
+  "implementation": "c443ff0",
+  "commands": [
+    "python -B -m pytest backend/tests/ai -q -rs -p no:cacheprovider",
+    "python -B scripts/smoke-ai-models.py",
+    "python -B scripts/design_clip.py --models models --engine rapidocr"
+  ],
+  "ai_suite": {
+    "passed": 113,
+    "skipped": 1,
+    "skip_reason": "MP4 verification requires Design runtime"
+  },
+  "phone_image": {
+    "easyocr": {
+      "model_version": "1.7.2",
+      "startup_ms": 8767.02739999746,
+      "inference_ms": 813.0792999945697,
+      "token_count": 2,
+      "source_boxes_valid": true,
+      "hybrid_scan_status": "completed",
+      "hybrid_actual_method": "hybrid",
+      "hybrid_detection_categories": [
+        "PHONE"
+      ]
+    },
+    "rapidocr": {
+      "model_version": "1.4.4",
+      "startup_ms": 1776.7811000012443,
+      "inference_ms": 968.4263000017381,
+      "token_count": 2,
+      "source_boxes_valid": true,
+      "hybrid_scan_status": "completed",
+      "hybrid_actual_method": "hybrid",
+      "hybrid_detection_categories": [
+        "PHONE"
+      ]
+    }
+  },
+  "controlled_video": {
+    "scope": "synthetic design demo only",
+    "engine": "rapidocr",
+    "engine_version": "1.4.4",
+    "rules_version": "my_v1",
+    "frames_decoded": 40,
+    "fps": 10,
+    "size": [
+      960,
+      240
+    ],
+    "samples": [
+      {
+        "scene": "phone",
+        "time_ms": 0,
+        "token_count": 1,
+        "ocr_ms": 949.9,
+        "format_only": [
+          "PHONE"
+        ],
+        "rules": [
+          "PHONE"
+        ],
+        "expected_rules": [
+          "PHONE"
+        ],
+        "matches": true
+      },
+      {
+        "scene": "address",
+        "time_ms": 1000,
+        "token_count": 3,
+        "ocr_ms": 903.4,
+        "format_only": [
+          "ADDRESS"
+        ],
+        "rules": [
+          "ADDRESS"
+        ],
+        "expected_rules": [
+          "ADDRESS"
+        ],
+        "matches": true
+      },
+      {
+        "scene": "reference",
+        "time_ms": 2000,
+        "token_count": 1,
+        "ocr_ms": 769.0,
+        "format_only": [
+          "PHONE"
+        ],
+        "rules": [],
+        "expected_rules": [],
+        "matches": true
+      },
+      {
+        "scene": "price",
+        "time_ms": 3000,
+        "token_count": 1,
+        "ocr_ms": 699.8,
+        "format_only": [],
+        "rules": [],
+        "expected_rules": [],
+        "matches": true
+      }
+    ]
+  }
+}

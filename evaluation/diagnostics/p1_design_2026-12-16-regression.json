@@ -1,0 +1,252 @@
+{
+  "scope": "p1_design_regression_only_not_release_or_evaluation_artifact",
+  "base_head": "9b9fcf07e40c20399f5a05f9f10f5ff35840fcd5",
+  "locked_worktree_runtime_sha256": "c2010492aba131823e291520a413382d8225ab71a76f5436525dd4eec1b8bc1b",
+  "legacy": {
+    "kind": "unchanged_synthetic_image_category_regression_before_value_only_stage",
+    "expected_output_cards_before": 14,
+    "expected_output_cards_after": 19,
+    "rows": [
+      {
+        "case": "mobile",
+        "before": [
+          "PHONE"
+        ],
+        "after": [
+          "PHONE"
+        ]
+      },
+      {
+        "case": "international",
+        "before": [
+          "PHONE"
+        ],
+        "after": [
+          "PHONE"
+        ]
+      },
+      {
+        "case": "landline",
+        "before": [
+          "PHONE"
+        ],
+        "after": [
+          "PHONE"
+        ]
+      },
+      {
+        "case": "brackets",
+        "before": [
+          "UNCERTAIN"
+        ],
+        "after": [
+          "PHONE"
+        ]
+      },
+      {
+        "case": "plain",
+        "before": [
+          "UNCERTAIN"
+        ],
+        "after": [
+          "UNCERTAIN"
+        ]
+      },
+      {
+        "case": "two",
+        "before": [
+          "PHONE",
+          "PHONE"
+        ],
+        "after": [
+          "PHONE",
+          "PHONE"
+        ]
+      },
+      {
+        "case": "address_ms",
+        "before": [
+          "ADDRESS"
+        ],
+        "after": [
+          "ADDRESS"
+        ]
+      },
+      {
+        "case": "address_en",
+        "before": [
+          "UNCERTAIN"
+        ],
+        "after": [
+          "ADDRESS"
+        ]
+      },
+      {
+        "case": "multiline",
+        "before": [
+          "ADDRESS"
+        ],
+        "after": [
+          "ADDRESS"
+        ]
+      },
+      {
+        "case": "kampung",
+        "before": [
+          "ADDRESS"
+        ],
+        "after": [
+          "ADDRESS"
+        ]
+      },
+      {
+        "case": "unit",
+        "before": [
+          "UNCERTAIN"
+        ],
+        "after": [
+          "ADDRESS"
+        ]
+      },
+      {
+        "case": "persiaran",
+        "before": [
+          "ADDRESS"
+        ],
+        "after": [
+          "ADDRESS"
+        ]
+      },
+      {
+        "case": "unlabelled",
+        "before": [
+          "UNCERTAIN"
+        ],
+        "after": [
+          "UNCERTAIN"
+        ]
+      },
+      {
+        "case": "order",
+        "before": [],
+        "after": []
+      },
+      {
+        "case": "invoice",
+        "before": [],
+        "after": []
+      },
+      {
+        "case": "reference",
+        "before": [],
+        "after": []
+      },
+      {
+        "case": "tracking",
+        "before": [
+          "UNCERTAIN"
+        ],
+        "after": []
+      },
+      {
+        "case": "price",
+        "before": [],
+        "after": []
+      },
+      {
+        "case": "date",
+        "before": [],
+        "after": []
+      },
+      {
+        "case": "venue",
+        "before": [],
+        "after": []
+      },
+      {
+        "case": "postcode",
+        "before": [
+          "UNCERTAIN"
+        ],
+        "after": []
+      }
+    ]
+  },
+  "value_geometry": {
+    "rule": "one_to_one_same_category_iou_ge_0_5_UNCERTAIN_is_FN_on_true_instance",
+    "paired_english_malay_development": {
+      "baseline": {
+        "case_count": 9,
+        "tp": 0,
+        "fp": 0,
+        "fn": 7,
+        "uncertain": 9,
+        "uncertain_overlaps_positive": 7,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "status_counts": {
+          "completed": 9
+        },
+        "fallback_cases": 0
+      },
+      "phone_and_spatial_stage": {
+        "case_count": 9,
+        "tp": 1,
+        "fp": 4,
+        "fn": 6,
+        "uncertain": 2,
+        "uncertain_overlaps_positive": 2,
+        "precision": 0.2,
+        "recall": 0.14286,
+        "f1": 0.16667,
+        "status_counts": {
+          "completed": 9
+        },
+        "fallback_cases": 0
+      },
+      "independent_localization_stage": {
+        "case_count": 9,
+        "tp": 1,
+        "fp": 4,
+        "fn": 6,
+        "uncertain": 2,
+        "uncertain_overlaps_positive": 2,
+        "precision": 0.2,
+        "recall": 0.14286,
+        "f1": 0.16667,
+        "status_counts": {
+          "completed": 9
+        },
+        "fallback_cases": 0
+      }
+    },
+    "optional_mandarin_malaysia_development": {
+      "independent_localization_stage": {
+        "case_count": 6,
+        "tp": 0,
+        "fp": 1,
+        "fn": 5,
+        "uncertain": 5,
+        "uncertain_overlaps_positive": 4,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "status_counts": {
+          "completed": 6
+        },
+        "fallback_cases": 0
+      },
+      "negative_cn_cases": 2,
+      "negative_cn_false_positives": 0,
+      "negative_cn_review_candidates": 1
+    }
+  },
+  "limitations": [
+    "No pixels, OCR strings, labels containing actual identities, or model files included.",
+    "Temporary local CPU diagnostics used source images independently labelled from model output; not consented held-out frames.",
+    "For intentionally short-lived and moving fields, sampled proposals do not verify the pixels in a rendered export.",
+    "The four English/Malay oversize strict misses remained after a verified value-only reread was attempted; ambiguous rereads did not shrink the original proposal.",
+    "Repeated full 40-clip upload comparison is in progress and not contained in these metrics."
+  ]
+}
