@@ -10,7 +10,7 @@ from pathlib import Path
 from .split import assert_disjoint, synthetic_split
 from backend.app.ai.ml.features import make_observation, BOOL_COLUMNS
 
-VERSION = "synthetic_my_v1"
+VERSION = "synthetic_my_v2"
 SEED = 3103
 
 
@@ -20,7 +20,14 @@ def generate(count_per_family: int = 200, seed: int = SEED) -> list[dict]:
     rows = []
     for family in templates["families"]:
         for index in range(count_per_family):
-            values = {"digit": rng.randint(1, 9), "triplet": f"{rng.randrange(100, 1000):03d}",
+            mobile_template = family["label"] == "PHONE" and "{digit}" in family["candidate"]
+            # Malaysian 01x mobile prefixes permit 011 and 012–014/016–019.
+            # Zero is not a valid carrier digit after the 01 prefix.
+            digit = rng.choice((1, 2, 3, 4, 6, 7, 8, 9)) if mobile_template else rng.randint(1, 9)
+            long_011 = (family["label"] == "PHONE" and "{digit}" in family["candidate"]
+                        and digit == 1)
+            triplet = rng.randrange(1000, 10000) if long_011 else rng.randrange(100, 1000)
+            values = {"digit": digit, "triplet": f"{triplet:04d}" if long_011 else f"{triplet:03d}",
                       "quad": f"{rng.randrange(1000, 10000):04d}", "house": rng.randint(1, 199),
                       "postcode": rng.choice(["80000", "43000", "50000", "11900"])}
             candidate = family["candidate"].format(**values)
