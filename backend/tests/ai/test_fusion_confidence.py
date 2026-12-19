@@ -120,7 +120,7 @@ def test_negative_field_overrides_phone_shaped_digits(scan, model_scores, label)
     "confidence,category,status,read_count",
     [
         pytest.param(.44, "UNCERTAIN", "low_quality", 2, id="below-threshold"),
-        pytest.param(.45, "PHONE", "completed", 1, id="at-threshold"),
+        pytest.param(.45, "UNCERTAIN", "completed", 1, id="at-threshold-review"),
     ],
 )
 def test_ocr_confidence_controls_roi_retry_and_review(
