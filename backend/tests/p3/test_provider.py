@@ -488,7 +488,8 @@ def test_adaptive_retry_budget():
     gray = np.zeros((100, 100), dtype=np.uint8)
     assert scheduler.step(gray, 0, False)[0] == "max_gap"
     assert scheduler.step(gray, 300, True)[0] == "retry"
-    assert scheduler.step(gray, 600, True)[0] is None
+    assert scheduler.step(gray, 600, True)[0] == "retry"
+    assert scheduler.step(gray, 900, True)[0] is None
     assert scheduler.step(gray, 1000, True)[0] == "max_gap"
     assert scheduler.step(255-gray, 1300, False) == ("cut", True)
 
